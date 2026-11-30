@@ -357,19 +357,24 @@ func (s *PelayananService) cekVersiSync(pendaftaranID uuid.UUID, lama *models.Pe
 		}
 		return nil
 	}
-	if lama.ID != sync.ID {
+	return aturanVersiSync(lama.ID, lama.Version, lama.PerangkatAsal, sync, "pengukuran")
+}
+
+// aturanVersiSync: data sudah ada di server; bandingkan id, version, dan HP pengirim.
+func aturanVersiSync(id uuid.UUID, version int, perangkat *uuid.UUID, sync *OpsiSync, nama string) error {
+	if id != sync.ID {
 		return ErrSinkron{Status: models.StatusDataKonflik,
-			Pesan: "pengukuran kunjungan ini sudah dicatat dari perangkat lain"}
+			Pesan: nama + " kunjungan ini sudah dicatat dari perangkat lain"}
 	}
-	samaHP := lama.PerangkatAsal != nil && *lama.PerangkatAsal == sync.Perangkat
+	samaHP := perangkat != nil && *perangkat == sync.Perangkat
 	switch {
-	case sync.Version == lama.Version+1:
+	case sync.Version == version+1:
 		return nil
-	case sync.Version == lama.Version && samaHP:
+	case sync.Version == version && samaHP:
 		return nil // kirim ulang dari HP yang sama
 	default:
 		return ErrSinkron{Status: models.StatusDataKonflik,
-			Pesan: fmt.Sprintf("pengukuran sudah diubah pengguna lain (versi server %d, versi HP %d)", lama.Version, sync.Version)}
+			Pesan: fmt.Sprintf("%s sudah diubah pengguna lain (versi server %d, versi HP %d)", nama, version, sync.Version)}
 	}
 }
 

@@ -2,7 +2,9 @@ package handler
 
 // Endpoint delta sync (offline-first):
 //   GET  /health             cek server & database (publik, ringan; HP memakai batas 3 detik)
-//   POST /kader/sync/push    kirim antrean data tertunda dari HP (maks. 20 per paket)
+//   POST /sync/push          kirim antrean data tertunda dari HP (maks. 20 per paket):
+//                            kader -> pengukuran, bidan -> pemeriksaan_bidan
+//   POST /kader/sync/push    sama dengan /sync/push (khusus kader)
 //   GET  /sync/pull?since=   ambil perubahan sejak sinkron terakhir (kader & bidan)
 //   GET  /sekretaris/perangkat  kapan terakhir setiap HP melakukan sinkron
 //
@@ -47,14 +49,14 @@ func (h *SyncHandler) Health(c *gin.Context) {
 	c.JSON(kode, hasil)
 }
 
-// POST /kader/sync/push
+// POST /sync/push, POST /kader/sync/push
 func (h *SyncHandler) Push(c *gin.Context) {
 	var in service.PushInput
 	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	hasil, err := h.svc.Push(c.GetUint("user_id"), c.GetString("posyandu"), infoPerangkat(c), in)
+	hasil, err := h.svc.Push(c.GetUint("user_id"), c.GetString("role"), c.GetString("posyandu"), infoPerangkat(c), in)
 	if err != nil {
 		tulisError(c, err)
 		return

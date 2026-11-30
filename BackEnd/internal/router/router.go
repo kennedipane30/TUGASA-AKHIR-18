@@ -129,6 +129,8 @@ func Setup(db *gorm.DB) *gin.Engine {
 	protected.DELETE("/perangkat/token", notifH.HapusToken)
 	// delta sync: perubahan data posyandu sejak sinkron terakhir (?since=, jam server)
 	protected.GET("/sync/pull", middleware.RoleRequired("kader", "bidan"), syncH.Pull)
+	// delta sync: kirim antrean HP (kader: pengukuran, bidan: pemeriksaan_bidan; maks. 20 per paket)
+	protected.POST("/sync/push", middleware.RoleRequired("kader", "bidan"), syncH.Push)
 
 	// sekretaris (satu akun per desa, hanya mengelola desanya sendiri)
 	sekretaris := protected.Group("/sekretaris", middleware.RoleRequired("sekretaris"))

@@ -274,6 +274,16 @@ func (s *PelayananService) ListJenisImunisasi() ([]models.JenisImunisasi, error)
 }
 
 func (s *PelayananService) SimpanCatatan(bidanID uint, pos string, pendaftaranID uuid.UUID, in CatatanBidanInput) (*DetailBidan, error) {
+	return s.simpanCatatan(bidanID, pos, pendaftaranID, in, nil)
+}
+
+// SimpanCatatanSync: pemeriksaan bidan dari antrean HP (catatan + imunisasi + suplemen + KPSP
+// sebagai satu paket). Aturan version sama dengan CatatPengukuranSync.
+func (s *PelayananService) SimpanCatatanSync(bidanID uint, pos string, pendaftaranID uuid.UUID, in CatatanBidanInput, opsi OpsiSync) (*DetailBidan, error) {
+	return s.simpanCatatan(bidanID, pos, pendaftaranID, in, &opsi)
+}
+
+func (s *PelayananService) simpanCatatan(bidanID uint, pos string, pendaftaranID uuid.UUID, in CatatanBidanInput, sync *OpsiSync) (*DetailBidan, error) {
 	p, err := s.pendaftaranPos(pendaftaranID, pos)
 	if err != nil {
 		return nil, err
@@ -281,13 +291,32 @@ func (s *PelayananService) SimpanCatatan(bidanID uint, pos string, pendaftaranID
 	if err := cekSesiSudahMulai(p.Jadwal); err != nil {
 		return nil, err
 	}
-	// Jadwal sudah selesai: catatan bidan yang sudah tersimpan tidak dapat diubah.
-	if jadwalSelesai(p.Jadwal) {
-		if _, err := s.repo.GetPemeriksaan(p.ID); err == nil {
-			return nil, konflik("jadwal posyandu sudah selesai, pemeriksaan bidan tidak dapat diubah lagi")
-		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, err
+	lamaC, err := s.repo.GetPemeriksaan(p.ID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		lamaC, err = nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if sync != nil {
+		if err := s.cekVersiCatatanSync(p.ID, lamaC, sync); err != nil {
+			return s.detailBersama(pos, p.ID, err)
 		}
+		// Kirim ulang dengan isi yang sama: tidak disimpan ulang, cukup dijawab berhasil.
+		if lamaC != nil && sync.Version == lamaC.Version {
+			d, err := s.DetailBidan(pos, p.ID)
+			if err != nil {
+				return nil, err
+			}
+			if samaIsiCatatan(d, in) {
+				return d, nil
+			}
+		}
+	}
+	// Jadwal sudah selesai: catatan bidan yang sudah tersimpan tidak dapat diubah.
+	if lamaC != nil && jadwalSelesai(p.Jadwal) {
+		return s.detailBersama(pos, p.ID, ErrSinkron{Status: models.StatusDataDikunci,
+			Pesan: "jadwal posyandu sudah selesai, pemeriksaan bidan tidak dapat diubah lagi"})
 	}
 	// Bidan tetap boleh mencatat walau pengukuran kader belum masuk ke server
 	// (mis. HP kader offline / belum tersinkron). ukur = nil berarti belum ada;
@@ -326,7 +355,8 @@ func (s *PelayananService) SimpanCatatan(bidanID uint, pos string, pendaftaranID
 		petaImunisasi[v.ID] = v
 	}
 	pid := p.ID
-	tanggal := hariIni()
+	// Tanggal pemberian = tanggal jadwal posyandu (data tertunda dari HP tetap bertanggal sesi).
+	tanggal := tanggalJadwal(p.Jadwal)
 	imunisasi := make([]models.ImunisasiAnak, 0, len(in.Imunisasi))
 	items := make([]ItemImunisasi, 0, len(in.Imunisasi))
 
@@ -513,15 +543,25 @@ func (s *PelayananService) SimpanCatatan(bidanID uint, pos string, pendaftaranID
 				TampilKeOrangTua: true,
 				Version:          1,
 			}
+			if sync != nil {
+				c.ID = sync.ID
+			}
 		} else if err != nil {
 			return err
 		} else {
 			c.BidanID = bidanID
-			c.Version++
+			if sync == nil || sync.Version > c.Version {
+				c.Version++
+			}
 			if c.PengukuranID == nil && ukur != nil {
 				c.PengukuranID = idPengukuran(ukur)
 			}
 		}
+		if sync != nil {
+			dev := sync.Perangkat
+			c.PerangkatAsal = &dev
+		}
+		c.StatusData = models.StatusDataTersinkron
 		c.Demam = in.Demam
 		c.Diare = in.Diare
 		c.Batuk = in.Batuk
@@ -571,4 +611,67 @@ func idPengukuran(u *models.Pengukuran) *uuid.UUID {
 	}
 	id := u.ID
 	return &id
+}
+
+// detailBersama: kembalikan data server terbaru bersama error (untuk jawaban sync konflik/dikunci).
+func (s *PelayananService) detailBersama(pos string, pendaftaranID uuid.UUID, alasan error) (*DetailBidan, error) {
+	d, err := s.DetailBidan(pos, pendaftaranID)
+	if err != nil {
+		return nil, alasan
+	}
+	return d, alasan
+}
+
+// cekVersiCatatanSync: aturan version delta sync untuk pemeriksaan bidan.
+func (s *PelayananService) cekVersiCatatanSync(pendaftaranID uuid.UUID, lama *models.PemeriksaanBidan, sync *OpsiSync) error {
+	if sync.ID == uuid.Nil {
+		return validasi("id pemeriksaan dari HP wajib diisi")
+	}
+	if lama == nil {
+		if lain, err := s.repo.GetPemeriksaanID(sync.ID); err == nil && lain.PendaftaranID != pendaftaranID {
+			return validasi("id pemeriksaan sudah dipakai kunjungan lain")
+		} else if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		return nil
+	}
+	return aturanVersiSync(lama.ID, lama.Version, lama.PerangkatAsal, sync, "pemeriksaan bidan")
+}
+
+// samaIsiCatatan: isi kiriman HP sama dengan catatan bidan di server (deteksi kirim ulang).
+func samaIsiCatatan(d *DetailBidan, in CatatanBidanInput) bool {
+	if d == nil || d.Catatan == nil {
+		return false
+	}
+	c := d.Catatan
+	if c.CatatanEvaluasi != strings.TrimSpace(in.CatatanEvaluasi) ||
+		c.SaranGizi != strings.TrimSpace(in.SaranGizi) ||
+		c.FotoBukti != strings.TrimSpace(in.FotoBukti) {
+		return false
+	}
+	if len(d.Imunisasi) != len(in.Imunisasi) || len(d.Suplemen) != len(in.Suplemen) ||
+		(d.Kpsp != nil) != (in.Kpsp != nil) {
+		return false
+	}
+	ada := map[string]bool{}
+	for _, x := range d.Imunisasi {
+		ada[fmt.Sprintf("%s|%d", x.JenisImunisasiID, x.DosisKe)] = true
+	}
+	for _, v := range in.Imunisasi {
+		if !ada[fmt.Sprintf("%s|%d", strings.TrimSpace(v.JenisImunisasiID), v.DosisKe)] {
+			return false
+		}
+	}
+	nama := map[string]int{}
+	for _, x := range d.Suplemen {
+		nama[strings.ToLower(strings.TrimSpace(x.Jenis))]++
+	}
+	for _, v := range in.Suplemen {
+		k := strings.ToLower(strings.TrimSpace(v.Nama))
+		if nama[k] == 0 {
+			return false
+		}
+		nama[k]--
+	}
+	return true
 }

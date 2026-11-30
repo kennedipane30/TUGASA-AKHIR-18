@@ -79,6 +79,15 @@ func (r *SyncRepository) Pengukuran(pos string, rg RentangSync) ([]models.Penguk
 	return list, err
 }
 
+func (r *SyncRepository) Pemeriksaan(pos string, rg RentangSync) ([]models.PemeriksaanBidan, error) {
+	list := []models.PemeriksaanBidan{}
+	sub := r.db.Unscoped().Model(&models.Pendaftaran{}).Select("id").
+		Where("jadwal_id IN (?)", r.subJadwal(pos, rg))
+	q := r.db.Unscoped().Where("pendaftaran_id IN (?)", sub)
+	err := rg.berubah(q).Order("created_at").Find(&list).Error
+	return list, err
+}
+
 // Anak: anak dari keluarga posyandu ini (termasuk yang diarsipkan).
 func (r *SyncRepository) Anak(pos string, rg RentangSync) ([]models.Anak, error) {
 	list := []models.Anak{}

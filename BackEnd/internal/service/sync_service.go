@@ -4,8 +4,9 @@ package service
 //   - PUSH: mengirim data tertunda per paket (maks. BatasPaketSync), server menjawab per data;
 //   - PULL: mengambil perubahan sejak waktu sinkron terakhir (jam server), hanya posyandunya.
 //
-// Tahap 1: data yang dapat di-push adalah pengukuran kader. Pull mengirim jadwal,
-// pendaftaran, anak, dan pengukuran posyandu tersebut.
+// Data yang dapat di-push: pengukuran (kader) dan pemeriksaan bidan (bidan; catatan +
+// imunisasi + suplemen + KPSP sebagai satu paket). Pull mengirim jadwal, pendaftaran,
+// anak, pengukuran, dan pemeriksaan bidan posyandu tersebut.
 
 import (
 	"context"
@@ -30,6 +31,7 @@ const (
 	TabelSyncAnak        = "anak"
 	TabelSyncPendaftaran = "pendaftaran"
 	TabelSyncPengukuran  = "pengukuran"
+	TabelSyncPemeriksaan = "pemeriksaan_bidan"
 
 	// Status jawaban push per data (selain models.StatusDataTersinkron/Konflik/Dikunci).
 	StatusSyncDitolak = "ditolak" // data tidak valid / tidak ditemukan; HP menandai gagal
@@ -37,7 +39,9 @@ const (
 )
 
 // urutanTabelSync: anak -> pendaftaran -> pengukuran (data induk lebih dulu).
-var urutanTabelSync = map[string]int{TabelSyncAnak: 0, TabelSyncPendaftaran: 1, TabelSyncPengukuran: 2}
+var urutanTabelSync = map[string]int{
+	TabelSyncAnak: 0, TabelSyncPendaftaran: 1, TabelSyncPengukuran: 2, TabelSyncPemeriksaan: 3,
+}
 
 type SyncService struct {
 	repo      *repository.SyncRepository
@@ -78,6 +82,8 @@ func (s *SyncService) Health(ctx context.Context) HasilHealth {
 //
 //	{"tabel":"pengukuran","id":"<uuid dari HP>","version":1,
 //	 "pendaftaran_id":"<uuid>","data":{"bb_kg":10.2,"tb_cm":80, ...}}
+//	{"tabel":"pemeriksaan_bidan","id":"<uuid dari HP>","version":1,
+//	 "pendaftaran_id":"<uuid>","data":{"catatan_evaluasi":"...","imunisasi":[...], ...}}
 type ItemPush struct {
 	Tabel         string          `json:"tabel"`
 	ID            string          `json:"id"`
@@ -106,7 +112,7 @@ type HasilPush struct {
 	Hasil       []HasilItemPush `json:"hasil"`
 }
 
-func (s *SyncService) Push(userID uint, pos string, dev InfoPerangkat, in PushInput) (*HasilPush, error) {
+func (s *SyncService) Push(userID uint, role, pos string, dev InfoPerangkat, in PushInput) (*HasilPush, error) {
 	if dev.ID == uuid.Nil {
 		return nil, validasi("header X-Perangkat-ID wajib diisi (UUID perangkat)")
 	}
@@ -126,7 +132,7 @@ func (s *SyncService) Push(userID uint, pos string, dev InfoPerangkat, in PushIn
 
 	out := &HasilPush{WaktuServer: time.Now(), Hasil: make([]HasilItemPush, 0, len(items))}
 	for _, it := range items {
-		out.Hasil = append(out.Hasil, s.pushSatu(userID, pos, dev.ID, it))
+		out.Hasil = append(out.Hasil, s.pushSatu(userID, role, pos, dev.ID, it))
 	}
 	return out, nil
 }
@@ -138,44 +144,100 @@ func urutanTabel(t string) int {
 	return len(urutanTabelSync)
 }
 
-func (s *SyncService) pushSatu(userID uint, pos string, devID uuid.UUID, it ItemPush) HasilItemPush {
+// roleTabelSync: role yang boleh mengirim setiap tabel.
+var roleTabelSync = map[string]string{
+	TabelSyncPengukuran:  string(models.RoleKader),
+	TabelSyncPemeriksaan: string(models.RoleBidan),
+}
+
+func (s *SyncService) pushSatu(userID uint, role, pos string, devID uuid.UUID, it ItemPush) HasilItemPush {
 	h := HasilItemPush{Tabel: it.Tabel, ID: it.ID}
+	boleh, dikenal := roleTabelSync[it.Tabel]
+	if !dikenal {
+		h.Status, h.Pesan = StatusSyncDitolak, "tabel belum didukung untuk sinkronisasi"
+		return h
+	}
+	if role != boleh {
+		h.Status, h.Pesan = StatusSyncDitolak, "akun ini tidak berhak mengirim data "+it.Tabel
+		return h
+	}
 	id, err := uuid.Parse(strings.TrimSpace(it.ID))
 	if err != nil {
 		h.Status, h.Pesan = StatusSyncDitolak, "id tidak valid"
 		return h
 	}
+	pid, err := uuid.Parse(strings.TrimSpace(it.PendaftaranID))
+	if err != nil {
+		h.Status, h.Pesan = StatusSyncDitolak, "pendaftaran_id tidak valid"
+		return h
+	}
+	ver := it.Version
+	if ver < 1 {
+		ver = 1
+	}
+	opsi := OpsiSync{ID: id, Version: ver, Perangkat: devID}
+
 	switch it.Tabel {
 	case TabelSyncPengukuran:
-		pid, err := uuid.Parse(strings.TrimSpace(it.PendaftaranID))
-		if err != nil {
-			h.Status, h.Pesan = StatusSyncDitolak, "pendaftaran_id tidak valid"
-			return h
-		}
 		var data PengukuranInput
 		if err := json.Unmarshal(it.Data, &data); err != nil {
 			h.Status, h.Pesan = StatusSyncDitolak, "data pengukuran tidak valid"
 			return h
 		}
-		ver := it.Version
-		if ver < 1 {
-			ver = 1
+		m, err := s.pelayanan.CatatPengukuranSync(userID, pos, pid, data, opsi)
+		if m != nil && m.ID != uuid.Nil {
+			isiHasil(&h, m, m.Version, err)
+		} else {
+			isiHasil(&h, nil, 0, err)
 		}
-		m, err := s.pelayanan.CatatPengukuranSync(userID, pos, pid, data,
-			OpsiSync{ID: id, Version: ver, Perangkat: devID})
-		isiHasil(&h, m, err)
-		return h
-	default:
-		h.Status, h.Pesan = StatusSyncDitolak, "tabel belum didukung untuk sinkronisasi"
-		return h
+	case TabelSyncPemeriksaan:
+		var data CatatanBidanInput
+		if err := json.Unmarshal(it.Data, &data); err != nil {
+			h.Status, h.Pesan = StatusSyncDitolak, "data pemeriksaan tidak valid"
+			return h
+		}
+		d, err := s.pelayanan.SimpanCatatanSync(userID, pos, pid, data, opsi)
+		if d != nil && d.Catatan != nil {
+			isiHasil(&h, paketDariDetail(d), d.Catatan.Version, err)
+		} else {
+			isiHasil(&h, nil, 0, err)
+		}
 	}
+	return h
+}
+
+// PaketPemeriksaan: pemeriksaan bidan satu kunjungan beserta rinciannya. HP mengganti
+// seluruh imunisasi/suplemen/KPSP kunjungan tersebut dengan isi paket ini.
+type PaketPemeriksaan struct {
+	PendaftaranID uuid.UUID               `json:"pendaftaran_id"`
+	Catatan       models.PemeriksaanBidan `json:"catatan"`
+	Imunisasi     []models.ImunisasiAnak  `json:"imunisasi"`
+	Suplemen      []models.SuplemenAnak   `json:"suplemen"`
+	Kpsp          *models.HasilKpsp       `json:"kpsp"`
+}
+
+func paketDariDetail(d *DetailBidan) *PaketPemeriksaan {
+	p := &PaketPemeriksaan{
+		PendaftaranID: d.Catatan.PendaftaranID,
+		Catatan:       *d.Catatan,
+		Imunisasi:     d.Imunisasi,
+		Suplemen:      d.Suplemen,
+		Kpsp:          d.Kpsp,
+	}
+	if p.Imunisasi == nil {
+		p.Imunisasi = []models.ImunisasiAnak{}
+	}
+	if p.Suplemen == nil {
+		p.Suplemen = []models.SuplemenAnak{}
+	}
+	return p
 }
 
 // isiHasil: ubah hasil/error layanan menjadi status per data.
-func isiHasil(h *HasilItemPush, m *models.Pengukuran, err error) {
-	if m != nil && m.ID != uuid.Nil {
-		h.Version = m.Version
-		h.Data = m
+func isiHasil(h *HasilItemPush, data any, version int, err error) {
+	if data != nil {
+		h.Version = version
+		h.Data = data
 	}
 	var es ErrSinkron
 	var ev ErrValidasi
@@ -216,6 +278,7 @@ type HasilPull struct {
 	Pendaftaran []models.Pendaftaran    `json:"pendaftaran"`
 	Anak        []models.Anak           `json:"anak"`
 	Pengukuran  []models.Pengukuran     `json:"pengukuran"`
+	Pemeriksaan []PaketPemeriksaan      `json:"pemeriksaan_bidan"`
 	Dihapus     []DataDihapus           `json:"dihapus"`
 }
 
@@ -253,6 +316,10 @@ func (s *SyncService) Pull(userID uint, pos string, dev InfoPerangkat, since str
 	if err != nil {
 		return nil, err
 	}
+	periksa, err := s.repo.Pemeriksaan(pos, rg)
+	if err != nil {
+		return nil, err
+	}
 
 	// Pisahkan data terhapus (soft delete) agar HP ikut menghapusnya.
 	out.Jadwal = pisahHapus(jadwal, TabelSyncJadwal, &out.Dihapus,
@@ -263,6 +330,71 @@ func (s *SyncService) Pull(userID uint, pos string, dev InfoPerangkat, since str
 		func(m models.Anak) (uuid.UUID, bool) { return m.ID, m.DeletedAt.Valid })
 	out.Pengukuran = pisahHapus(ukur, TabelSyncPengukuran, &out.Dihapus,
 		func(m models.Pengukuran) (uuid.UUID, bool) { return m.ID, m.DeletedAt.Valid })
+	aktif := pisahHapus(periksa, TabelSyncPemeriksaan, &out.Dihapus,
+		func(m models.PemeriksaanBidan) (uuid.UUID, bool) { return m.ID, m.DeletedAt.Valid })
+	if out.Pemeriksaan, err = s.paketPemeriksaan(aktif); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// paketPemeriksaan: lengkapi pemeriksaan bidan dengan imunisasi, suplemen, dan KPSP kunjungannya.
+func (s *SyncService) paketPemeriksaan(list []models.PemeriksaanBidan) ([]PaketPemeriksaan, error) {
+	out := make([]PaketPemeriksaan, 0, len(list))
+	if len(list) == 0 {
+		return out, nil
+	}
+	ids := make([]uuid.UUID, 0, len(list))
+	for _, c := range list {
+		ids = append(ids, c.PendaftaranID)
+	}
+	r := s.pelayanan.repo
+	imun, err := r.ListImunisasi(ids)
+	if err != nil {
+		return nil, err
+	}
+	sup, err := r.ListSuplemen(ids)
+	if err != nil {
+		return nil, err
+	}
+	kpsp, err := r.ListKpsp(ids)
+	if err != nil {
+		return nil, err
+	}
+	petaImun := map[uuid.UUID][]models.ImunisasiAnak{}
+	for _, x := range imun {
+		if x.PendaftaranID != nil {
+			petaImun[*x.PendaftaranID] = append(petaImun[*x.PendaftaranID], x)
+		}
+	}
+	petaSup := map[uuid.UUID][]models.SuplemenAnak{}
+	for _, x := range sup {
+		if x.PendaftaranID != nil {
+			petaSup[*x.PendaftaranID] = append(petaSup[*x.PendaftaranID], x)
+		}
+	}
+	petaKpsp := map[uuid.UUID]*models.HasilKpsp{}
+	for i := range kpsp {
+		if kpsp[i].PendaftaranID != nil {
+			petaKpsp[*kpsp[i].PendaftaranID] = &kpsp[i]
+		}
+	}
+	for _, c := range list {
+		p := PaketPemeriksaan{
+			PendaftaranID: c.PendaftaranID,
+			Catatan:       c,
+			Imunisasi:     petaImun[c.PendaftaranID],
+			Suplemen:      petaSup[c.PendaftaranID],
+			Kpsp:          petaKpsp[c.PendaftaranID],
+		}
+		if p.Imunisasi == nil {
+			p.Imunisasi = []models.ImunisasiAnak{}
+		}
+		if p.Suplemen == nil {
+			p.Suplemen = []models.SuplemenAnak{}
+		}
+		out = append(out, p)
+	}
 	return out, nil
 }
 

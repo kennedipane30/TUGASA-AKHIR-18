@@ -16,6 +16,13 @@ func (r *PelayananRepository) GetPemeriksaan(pendaftaranID uuid.UUID) (*models.P
 	return &p, err
 }
 
+// GetPemeriksaanID: pemeriksaan berdasarkan id (termasuk yang terhapus), untuk cek UUID dari HP.
+func (r *PelayananRepository) GetPemeriksaanID(id uuid.UUID) (*models.PemeriksaanBidan, error) {
+	var p models.PemeriksaanBidan
+	err := r.db.Unscoped().Where("id = ?", id).First(&p).Error
+	return &p, err
+}
+
 func (r *PelayananRepository) CreatePemeriksaan(p *models.PemeriksaanBidan) error {
 	return r.db.Create(p).Error
 }

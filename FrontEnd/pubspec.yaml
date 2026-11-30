@@ -33,12 +33,34 @@ dependencies:
   pdf: ^3.11.3
   printing: ^5.14.2
 
+  # Offline-first: database lokal SQLite terenkripsi (SQLCipher, lihat "hooks" di bawah)
+  drift: ^2.35.4
+  sqlite3: ^3.8.0
+  # Sinkronisasi otomatis: deteksi koneksi & sinkron di latar belakang
+  connectivity_plus: ^7.3.2
+  workmanager: ^0.10.10
+  # UUID dibuat di HP (data terkirim ulang tidak menjadi dobel)
+  uuid: ^4.6.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
   # Membuat ikon aplikasi (Android, iOS, web) dari logo.png
   flutter_launcher_icons: ^0.14.4
+  # Membuat kode tabel drift: dart run build_runner build
+  drift_dev: ^2.35.2
+  build_runner: ^2.17.1
+
+# ---------------------------------------------------------------------------
+# DATABASE LOKAL TERENKRIPSI
+# sqlite3 v3 memakai SQLCipher sebagai pengganti SQLite biasa.
+# (sqlcipher_flutter_libs sudah tidak dipakai lagi sejak sqlite3 v3)
+# ---------------------------------------------------------------------------
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlcipher
 
 flutter:
   assets:
