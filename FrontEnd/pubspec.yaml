@@ -37,7 +37,8 @@ dependencies:
   drift: ^2.35.4
   sqlite3: ^3.8.0
   # Sinkronisasi otomatis: deteksi koneksi & sinkron di latar belakang
-  connectivity_plus: ^7.3.2
+  # ^7.3.1: versi 7.3.2 bentrok dengan flutter_local_notifications 19 (paket dbus)
+  connectivity_plus: ^7.3.1
   workmanager: ^0.10.10
   # UUID dibuat di HP (data terkirim ulang tidak menjadi dobel)
   uuid: ^4.6.0
