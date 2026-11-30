@@ -405,6 +405,16 @@ mixin _KartuPemeriksaan<T extends StatefulWidget>
                   Expanded(child: kotakUkurBidan(_num(ukur['lila_cm']), 'LiLA (cm)')),
                 ],
               ),
+              // Bidan tetap boleh mencatat walau pengukuran kader belum masuk
+              // (mis. HP kader offline / belum tersinkron).
+              if (ukur.isEmpty) ...[
+                const SizedBox(height: 10),
+                _info(
+                  'Pengukuran kader belum masuk (bisa jadi HP kader belum tersinkron). '
+                  'Pemeriksaan tetap dapat disimpan; pengukuran akan terhubung otomatis '
+                  'dan Anda akan mendapat notifikasi saat datanya masuk.',
+                ),
+              ],
               if (penilaian != null) ...[
                 const SizedBox(height: 10),
                 KotakPenilaian(p: penilaian),

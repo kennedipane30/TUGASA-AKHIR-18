@@ -144,10 +144,16 @@ func (s *PelayananService) CatatPengukuran(kaderID uint, pos string, pendaftaran
 	if p.Anak == nil {
 		return nil, ErrAnakTidakAda
 	}
-	if _, err := s.repo.GetPemeriksaan(p.ID); err == nil {
-		return nil, konflik("data sudah dicatat bidan dan tidak dapat diubah")
-	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, err
+	// Urutan pencatatan bebas: bidan boleh mencatat lebih dulu (pengukuran kader
+	// tertunda/offline). Pengukuran BARU selalu diterima agar data kader tidak hilang,
+	// juga setelah jadwal selesai (data tertunda dari HP). Yang dikunci setelah jadwal
+	// selesai hanya MENGUBAH pengukuran yang sudah ada.
+	if jadwalSelesai(p.Jadwal) {
+		if _, err := s.repo.GetPengukuran(p.ID); err == nil {
+			return nil, konflik("jadwal posyandu sudah selesai, pengukuran tidak dapat diubah lagi")
+		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, err
+		}
 	}
 
 	// validasi angka
@@ -250,7 +256,34 @@ func (s *PelayananService) CatatPengukuran(kaderID uint, pos string, pendaftaran
 			log.Printf("penilaian KBM pengukuran %s gagal: %v", m.ID, err)
 		}
 	}
+	s.hubungkanPemeriksaan(p, m, baru, kaderID)
 	return m, nil
+}
+
+// hubungkanPemeriksaan: bila bidan sudah mencatat pemeriksaan lebih dulu, pengukuran
+// kader dihubungkan ke catatan itu dan bidan dikabari untuk meninjau ulang
+// (saran gizi bidan dibuat sebelum BB/TB tersedia). Kegagalan tidak membatalkan pengukuran.
+func (s *PelayananService) hubungkanPemeriksaan(p *models.Pendaftaran, m *models.Pengukuran, baru bool, kaderID uint) {
+	c, err := s.repo.GetPemeriksaan(p.ID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return
+	}
+	if err != nil {
+		log.Printf("pemeriksaan bidan untuk pendaftaran %s gagal dibaca: %v", p.ID, err)
+		return
+	}
+	if c.PengukuranID == nil || *c.PengukuranID != m.ID {
+		c.PengukuranID = idPengukuran(m)
+		c.Version++
+		if err := s.repo.SavePemeriksaan(c); err != nil {
+			log.Printf("pengukuran %s gagal dihubungkan ke pemeriksaan bidan: %v", m.ID, err)
+		}
+	}
+	if s.notif != nil && p.Anak != nil && p.Jadwal != nil {
+		a, j, u := *p.Anak, *p.Jadwal, *m
+		pengirim := kaderID
+		go s.notif.PengukuranSusulan(&j, &a, &u, baru, &pengirim)
+	}
 }
 
 // PengukuranKader: data pengukuran satu kunjungan (nil bila belum diinput kader).

@@ -289,9 +289,12 @@ func (s *PelayananService) SimpanCatatan(bidanID uint, pos string, pendaftaranID
 			return nil, err
 		}
 	}
+	// Bidan tetap boleh mencatat walau pengukuran kader belum masuk ke server
+	// (mis. HP kader offline / belum tersinkron). ukur = nil berarti belum ada;
+	// pengukuran yang datang belakangan dihubungkan otomatis (lihat CatatPengukuran).
 	ukur, err := s.repo.GetPengukuran(p.ID)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, konflik("kader belum menginput pengukuran")
+		ukur, err = nil, nil
 	}
 	if err != nil {
 		return nil, err
@@ -364,12 +367,22 @@ func (s *PelayananService) SimpanCatatan(bidanID uint, pos string, pendaftaranID
 			return nil, konflik("%s dosis ke-%d sudah tercatat untuk anak ini, tidak boleh diberikan dua kali", jv.Nama, v.DosisKe)
 		}
 		// Kondisi anak mengikuti pendataan kader (Kondisi Anak: "Sedang sakit").
+		// Pengukuran kader belum masuk: kondisi mengikuti penilaian bidan (kondisi_anak).
 		// Anak sakit: imunisasi baru ditolak; imunisasi yang sudah tersimpan sesi ini dipertahankan.
 		kondisi := models.KondisiAnakSehat
-		if ukur.SedangSakit {
+		sakit := ukur != nil && ukur.SedangSakit
+		if ukur == nil {
+			switch strings.TrimSpace(v.KondisiAnak) {
+			case models.KondisiAnakSakit:
+				sakit = true
+			case models.KondisiAnakDemamRingan:
+				kondisi = models.KondisiAnakDemamRingan
+			}
+		}
+		if sakit {
 			x, sudah := lama[fmt.Sprintf("%s|%d", id, v.DosisKe)]
 			if !sudah {
-				return nil, validasi("anak sedang sakit (pendataan kader), tunda imunisasi sampai anak sehat")
+				return nil, validasi("anak sedang sakit, tunda imunisasi sampai anak sehat")
 			}
 			kondisi = x.KondisiAnak
 		}
@@ -495,7 +508,7 @@ func (s *PelayananService) SimpanCatatan(bidanID uint, pos string, pendaftaranID
 			baru = true
 			c = &models.PemeriksaanBidan{
 				PendaftaranID:    p.ID,
-				PengukuranID:     &ukur.ID,
+				PengukuranID:     idPengukuran(ukur),
 				BidanID:          bidanID,
 				TampilKeOrangTua: true,
 				Version:          1,
@@ -505,6 +518,9 @@ func (s *PelayananService) SimpanCatatan(bidanID uint, pos string, pendaftaranID
 		} else {
 			c.BidanID = bidanID
 			c.Version++
+			if c.PengukuranID == nil && ukur != nil {
+				c.PengukuranID = idPengukuran(ukur)
+			}
 		}
 		c.Demam = in.Demam
 		c.Diare = in.Diare
@@ -546,4 +562,13 @@ func (s *PelayananService) SimpanCatatan(bidanID uint, pos string, pendaftaranID
 		go s.notif.HasilPemeriksaan(&a, p.ID, int(d.Catatan.Version), &pengirim)
 	}
 	return d, nil
+}
+
+// idPengukuran: id pengukuran kader untuk pemeriksaan bidan (nil bila kader belum mengukur).
+func idPengukuran(u *models.Pengukuran) *uuid.UUID {
+	if u == nil {
+		return nil
+	}
+	id := u.ID
+	return &id
 }

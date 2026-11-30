@@ -369,10 +369,8 @@ class _KaderPendataanPageState extends State<KaderPendataanPage> {
       _snack('Catat sesuai urutan check-in. Selesaikan ${g.nama} terlebih dahulu.');
       return;
     }
-    if (a.sudahDicatatBidan) {
-      _snack('${a.nama} sudah dicatat bidan dan tidak dapat diubah');
-      return;
-    }
+    // Bidan boleh mencatat lebih dulu; kader tetap dapat mengukur / mengubah.
+    // Setelah jadwal selesai, perubahan ditolak server (pesan tampil dari server).
 
     // Belum diukur: halaman Catat. Sudah diukur: halaman Edit.
     final hasil = await Navigator.push<String>(
@@ -586,7 +584,7 @@ class _KaderPendataanPageState extends State<KaderPendataanPage> {
     final selesai = a.sudahDiukur;
     final giliran = !selesai && !belumMulai && _giliran?.pendaftaranId == a.pendaftaranId;
     final status = a.sudahDicatatBidan
-        ? 'Sudah dicatat bidan'
+        ? (selesai ? 'Sudah dicatat bidan' : 'Dicatat bidan · belum diukur')
         : selesai
             ? 'Sudah diukur'
             : giliran
@@ -645,17 +643,16 @@ class _KaderPendataanPageState extends State<KaderPendataanPage> {
                       ],
                     ),
                   ),
-                  if (!a.sudahDicatatBidan)
-                    Text(
-                      selesai ? 'Ubah' : 'Catat',
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        color: _aksen,
-                        decoration: TextDecoration.underline,
-                        decorationColor: _aksen,
-                      ),
+                  Text(
+                    selesai ? 'Ubah' : 'Catat',
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: _aksen,
+                      decoration: TextDecoration.underline,
+                      decorationColor: _aksen,
                     ),
+                  ),
                 ],
               ),
             ),

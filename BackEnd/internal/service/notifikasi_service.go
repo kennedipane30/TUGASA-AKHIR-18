@@ -475,6 +475,36 @@ func (s *NotifikasiService) HasilPemeriksaan(anak *models.Anak, pendaftaranID uu
 		func(role models.Role) (string, string) { return judul, isi })
 }
 
+// notifPengukuranSusulan: pengukuran kader masuk/diubah SETELAH bidan mencatat pemeriksaan
+// (mis. HP kader baru tersinkron). Hanya ke bidan posyandu itu agar hasil pemeriksaan ditinjau ulang.
+// objek_tabel = "pendaftaran", objek_id = id pendaftaran (aplikasi membuka pemeriksaan bidan).
+const notifPengukuranSusulan = "pengukuran_susulan"
+
+func (s *NotifikasiService) PengukuranSusulan(j *models.JadwalPosyandu, anak *models.Anak, u *models.Pengukuran, baru bool, pengirim *uint) {
+	defer s.pulih("pengukuran susulan")
+	if j == nil || anak == nil || u == nil {
+		return
+	}
+	nama := strings.TrimSpace(anak.Nama)
+	judul := fmt.Sprintf("Pengukuran Masuk: %s", nama)
+	isi := fmt.Sprintf("Pengukuran %s dari kader masuk setelah pemeriksaan bidan dicatat "+
+		"(BB %s, TB %.1f cm). Tinjau kembali hasil pemeriksaan bila perlu.", nama, notifTeksKg(u.BbKg), u.TbCm)
+	if !baru {
+		judul = fmt.Sprintf("Pengukuran Diubah: %s", nama)
+		isi = fmt.Sprintf("Kader mengubah pengukuran %s (BB %s, TB %.1f cm) setelah pemeriksaan bidan dicatat. "+
+			"Tinjau kembali hasil pemeriksaan bila perlu.", nama, notifTeksKg(u.BbKg), u.TbCm)
+	}
+	pid := u.PendaftaranID
+	kunci := fmt.Sprintf("%s:%s:v%d", notifPengukuranSusulan, u.ID, u.Version)
+	bidan, err := s.repo.Penerima(j.Posyandu, []string{string(models.RoleBidan)})
+	if err != nil {
+		log.Printf("notifikasi: gagal mengambil bidan posyandu %s: %v", j.Posyandu, err)
+		return
+	}
+	s.kirimKeUser(bidan, notifPengukuranSusulan, kunci, "pendaftaran", &pid, pengirim,
+		func(models.Role) (string, string) { return judul, isi })
+}
+
 // ---------------------------------------------------------------- pengingat otomatis
 
 // JalankanPengingat: diperiksa setiap menit selama server berjalan
@@ -1534,4 +1564,4 @@ func (s *NotifikasiService) HapusToken(userID uint, token string) error {
 		return validasi("token wajib diisi")
 	}
 	return s.repo.HapusToken(userID, token)
-}
+}	

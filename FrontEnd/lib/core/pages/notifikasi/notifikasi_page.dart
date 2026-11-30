@@ -12,6 +12,7 @@ import '../../../features/OrangTua/imunisasi/imunisasi_page.dart';
 import '../../../features/auth/auth_provider.dart';
 import '../../theme/app_colors.dart';
 import '../anak/anak_detail_page.dart';
+import '../../../features/Bidan/pendataan/catat_pemeriksaan_page.dart' show EditPemeriksaanPage;
 import '../../widgets/common_widgets.dart';
 import '../../../service/notifikasi_service.dart';
 
@@ -85,6 +86,8 @@ String waktuNotifikasi(DateTime t) {
       return (Icons.healing_outlined, AppColors.merah, AppColors.merahMuda);
     case 'hasil_pemeriksaan':
       return (Icons.fact_check_outlined, AppColors.hijau, AppColors.hijauMuda);
+    case 'pengukuran_susulan':
+      return (Icons.straighten, AppColors.kuning, AppColors.kuningMuda);
     default:
       return (Icons.notifications, AppColors.hijau, AppColors.hijauMuda);
   }
@@ -124,6 +127,8 @@ String? labelTujuanNotifikasi(String jenis, String role, String? objekId) {
       return role == 'bidan' && adaObjek ? 'Lihat Imunisasi Anak' : null;
     case 'hasil_pemeriksaan':
       return role == 'orang_tua' ? 'Lihat Detail Pemeriksaan' : null;
+    case 'pengukuran_susulan':
+      return role == 'bidan' && adaObjek ? 'Tinjau Pemeriksaan' : null;
   }
   return null;
 }
@@ -138,6 +143,7 @@ String? labelTujuanNotifikasi(String jenis, String role, String? objekId) {
 ///   - Jadwal belum dibuat (sekretaris): halaman Kelola Jadwal.
 ///   - Laporan reaksi imunisasi / KIPI (bidan): tab Imunisasi pada detail anak.
 ///   - Hasil pemeriksaan bidan (orang tua): langsung ke detail pemeriksaan kunjungan itu.
+///   - Pengukuran kader masuk setelah bidan mencatat (bidan): halaman ubah pemeriksaan.
 ///   - Lainnya: daftar notifikasi.
 void bukaObjekNotifikasi(NavigatorState nav, String jenis, String? objekId) {
   final role = _roleDari(nav.context);
@@ -186,6 +192,11 @@ void bukaObjekNotifikasi(NavigatorState nav, String jenis, String? objekId) {
     case 'hasil_pemeriksaan':
       if (role == 'orang_tua') {
         halaman = OrangTuaPemeriksaanPage(pendaftaranId: adaObjek ? id : null);
+      }
+    case 'pengukuran_susulan':
+      // Pengukuran kader masuk setelah bidan mencatat: bidan meninjau ulang pemeriksaan.
+      if (role == 'bidan' && adaObjek) {
+        halaman = EditPemeriksaanPage(pendaftaranId: id, nomor: '-');
       }
   }
   nav.push(MaterialPageRoute(builder: (_) => halaman));
