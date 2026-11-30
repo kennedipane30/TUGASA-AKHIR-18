@@ -232,6 +232,7 @@ Widget tombolGarisBidan(String label,
 }
 
 String _pesanError(Object e) {
+  if (e is StateError) return e.message;
   if (e is DioException) {
     final d = e.response?.data;
     if (d is Map && d['error'] != null) return d['error'].toString();

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/config/api_client.dart';
+import '../../../core/lokal/local_database.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/utils/posyandu.dart';
@@ -14,7 +15,9 @@ import '../../../service/anak_service.dart' show usiaDetail;
 import '../../../service/kbm_model.dart';
 import '../../auth/auth_provider.dart';
 import '../../OrangTua/pendaftaran/pendaftaran_page.dart';
+import '../../../service/sinkron_service.dart';
 import 'catat_pemeriksaan_page.dart';
+import 'detail_bidan_lokal.dart';
 
 const _hijauHeader = Color(0xFF065F46);
 const _teksGelap = Color(0xFF1F2937);
@@ -33,6 +36,10 @@ class _ItemBidan {
   final PenilaianTimbang? penilaian;
   final Map<String, dynamic>? statusGizi;
 
+  /// Pemeriksaan di HP (offline-first): null = tidak ada yang tertunda;
+  /// StatusLokal.pending = belum terkirim; StatusLokal.gagal = ditolak server.
+  final String? statusLokal;
+
   _ItemBidan({
     required this.pendaftaranId,
     required this.anakId,
@@ -46,7 +53,27 @@ class _ItemBidan {
     required this.selesai,
     this.penilaian,
     this.statusGizi,
+    this.statusLokal,
   });
+
+  _ItemBidan _denganLokal({required bool selesai, String? status}) => _ItemBidan(
+        pendaftaranId: pendaftaranId,
+        anakId: anakId,
+        nama: nama,
+        jk: jk,
+        tanggalLahir: tanggalLahir,
+        usiaBulan: usiaBulan,
+        nomor: nomor,
+        sudahDiukur: sudahDiukur,
+        peringatan: peringatan,
+        selesai: selesai,
+        penilaian: penilaian,
+        statusGizi: statusGizi,
+        statusLokal: status,
+      );
+
+  bool get belumTerkirim => statusLokal == StatusLokal.pending;
+  bool get gagalTerkirim => statusLokal == StatusLokal.gagal;
 
   factory _ItemBidan.fromApi(Map<String, dynamic> j) => _ItemBidan(
         pendaftaranId: j['pendaftaran_id']?.toString() ?? '',
@@ -86,6 +113,7 @@ DateTime? _tglLahir(dynamic v) {
 }
 
 String _pesanError(Object e) {
+  if (e is StateError) return e.message;
   if (e is DioException) {
     final d = e.response?.data;
     if (d is Map && d['error'] != null) return d['error'].toString();
@@ -182,6 +210,7 @@ class _BidanHasilPendataanPageState extends State<BidanHasilPendataanPage> {
 
   /// Filter daftar: false = Belum Dicatat, true = Sudah Dicatat.
   bool _lihatSudah = false;
+  bool _offline = false;
   bool _memuat = true;
   String? _gagal;
   Timer? _jam;
@@ -220,37 +249,26 @@ class _BidanHasilPendataanPageState extends State<BidanHasilPendataanPage> {
 
   Future<void> _muat() async {
     try {
-      final j = await JadwalTerdekatData.ambil();
+      var offline = false;
+      JadwalTerdekatData? j;
       var list = <_ItemBidan>[];
-
-      if (j != null) {
-        final r = await ApiClient.dio.get(
-          '/bidan/jadwal/${j.id}/pengukuran',
-          options: Options(
-            receiveTimeout: const Duration(seconds: 15),
-          ),
-        );
-
-        dynamic d = r.data;
-        if (d is Map && d.containsKey('data')) d = d['data'];
-
-        if (d is List) {
-          list = d
-              .map(
-                (e) => _ItemBidan.fromApi(
-                  Map<String, dynamic>.from(e as Map),
-                ),
-              )
-              .toList();
-          // Urutan dari server: siapa yang check-in lebih dulu.
-        }
+      try {
+        (j, list) = await _muatServer();
+        // Simpan detail setiap anak di HP agar halaman pemeriksaan dapat dibuka offline.
+        unawaited(simpanDetailBidanUntukOffline([for (final d in list) d.pendaftaranId]));
+      } catch (e) {
+        if (!galatJaringanBidan(e)) rethrow;
+        (j, list) = await _muatLokal();
+        offline = true;
       }
+      list = await _gabungLokal(list);
 
       if (!mounted) return;
 
       setState(() {
         _jadwal = j;
         _data = list;
+        _offline = offline;
         _gagal = null;
         _memuat = false;
       });
@@ -262,6 +280,136 @@ class _BidanHasilPendataanPageState extends State<BidanHasilPendataanPage> {
         _memuat = false;
       });
     }
+  }
+
+  /// Antrean bidan dari server (GET /jadwal/terdekat lalu /bidan/jadwal/:id/pengukuran).
+  Future<(JadwalTerdekatData?, List<_ItemBidan>)> _muatServer() async {
+    final j = await JadwalTerdekatData.ambil();
+    var list = <_ItemBidan>[];
+
+    if (j != null) {
+      final r = await ApiClient.dio.get(
+        '/bidan/jadwal/${j.id}/pengukuran',
+        options: Options(
+          receiveTimeout: const Duration(seconds: 15),
+        ),
+      );
+
+      dynamic d = r.data;
+      if (d is Map && d.containsKey('data')) d = d['data'];
+
+      if (d is List) {
+        list = d
+            .map(
+              (e) => _ItemBidan.fromApi(
+                Map<String, dynamic>.from(e as Map),
+              ),
+            )
+            .toList();
+        // Urutan dari server: siapa yang check-in lebih dulu.
+      }
+    }
+    return (j, list);
+  }
+
+  /// Antrean bidan dari database HP (saat server tidak dapat dihubungi).
+  Future<(JadwalTerdekatData?, List<_ItemBidan>)> _muatLokal() async {
+    final db = LocalDatabase.instance;
+    final r = await db.jadwalAktifTerdekat();
+    if (r == null) {
+      throw StateError('Tidak ada jaringan dan data posyandu belum tersimpan di HP. '
+          'Sambungkan internet sekali untuk mengambil data antrean.');
+    }
+    String jam(String? v) => (v ?? '').length >= 5 ? v!.substring(0, 5) : (v ?? '');
+    final j = JadwalTerdekatData(
+      id: r.id,
+      tanggal: DateTime.tryParse(r.tanggal) ?? DateTime.now(),
+      jamMulai: jam(r.jamMulai),
+      jamSelesai: jam(r.jamSelesai),
+      lokasi: r.lokasi,
+      pendaftaranBuka: null,
+      checkinBuka: null,
+      anak: const [],
+    );
+    final now = DateTime.now();
+    final rows = await db.antreanJadwal(r.id);
+    final list = [
+      for (final x in rows)
+        _ItemBidan(
+          pendaftaranId: x.pendaftaran.id,
+          anakId: x.anak.id,
+          nama: x.anak.nama,
+          jk: x.anak.jenisKelamin,
+          tanggalLahir: _tglLahir(x.anak.tanggalLahir),
+          usiaBulan: _usiaBulan(_tglLahir(x.anak.tanggalLahir), now),
+          nomor: x.pendaftaran.nomorAntrean,
+          sudahDiukur: x.pengukuran != null,
+          peringatan: x.pengukuran?.peringatanValidasi ?? '',
+          selesai: x.pemeriksaan != null,
+        ),
+    ];
+    return (j, list);
+  }
+
+  /// Tandai catatan bidan yang masih tertunda / gagal di HP (dianggap sudah dicatat).
+  Future<List<_ItemBidan>> _gabungLokal(List<_ItemBidan> list) async {
+    final db = LocalDatabase.instance;
+    final out = <_ItemBidan>[];
+    for (final d in list) {
+      final c = await db.pemeriksaanUntuk(d.pendaftaranId);
+      if (c == null || c.statusData == StatusLokal.tersinkron) {
+        out.add(d._denganLokal(selesai: d.selesai || c != null));
+      } else {
+        out.add(d._denganLokal(selesai: true, status: c.statusData));
+      }
+    }
+    return out;
+  }
+
+  static int _usiaBulan(DateTime? lahir, DateTime pada) {
+    if (lahir == null) return 0;
+    var b = (pada.year - lahir.year) * 12 + pada.month - lahir.month;
+    if (pada.day < lahir.day) b--;
+    return b < 0 ? 0 : b;
+  }
+
+  /// Catatan HP ditolak server: bidan memilih pakai data server atau mengubah lagi.
+  /// true = mengubah lagi; false/null = selesai.
+  Future<bool?> _tanyaDataGagal(_ItemBidan d) async {
+    final db = LocalDatabase.instance;
+    final c = await db.pemeriksaanUntuk(d.pendaftaranId);
+    if (!mounted || c == null) return true;
+    final dikunci = c.statusServer == 'dikunci';
+    final pilih = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Catatan ${d.nama} gagal terkirim'),
+        content: Text(
+          '${c.pesanSync ?? 'Catatan ditolak server.'}'
+          '${dikunci ? '' : '\n\nPilih "Ubah lagi" untuk memperbaiki lalu mengirim ulang.'}',
+          style: const TextStyle(fontSize: 16.5, height: 1.4),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'server'),
+            child: const Text('Pakai data server'),
+          ),
+          if (!dikunci)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'ubah'),
+              child: const Text('Ubah lagi'),
+            ),
+        ],
+      ),
+    );
+    if (pilih == 'server') {
+      await db.pakaiDataServerPemeriksaan(c.id);
+      await _muat();
+      _snack('Catatan HP diganti dengan data server.');
+      return false;
+    }
+    return pilih == 'ubah';
   }
 
   // Ketuk antrean: catatan belum ada -> Catat Pemeriksaan, sudah ada -> Edit Pemeriksaan.
@@ -285,6 +433,10 @@ class _BidanHasilPendataanPageState extends State<BidanHasilPendataanPage> {
       _snack('Catat sesuai urutan check-in. Selesaikan ${g.nama} terlebih dahulu.');
       return;
     }
+    if (d.gagalTerkirim) {
+      final ubah = await _tanyaDataGagal(d);
+      if (ubah != true || !mounted) return;
+    }
     final ok = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -300,7 +452,41 @@ class _BidanHasilPendataanPageState extends State<BidanHasilPendataanPage> {
       ),
     );
 
-    if (ok == true) _muat();
+    if (ok == true) {
+      // Catatan sudah aman di HP; kirim sekarang bila online.
+      await SinkronService.instance.sinkronSekarang();
+      await _muat();
+      final c = await LocalDatabase.instance.pemeriksaanUntuk(d.pendaftaranId);
+      if (c == null) return;
+      if (c.statusData == StatusLokal.pending) {
+        _snack('Catatan tersimpan di HP dan akan dikirim otomatis saat online.');
+      } else if (c.statusData == StatusLokal.gagal) {
+        _snack('Catatan tersimpan di HP tetapi ditolak server: ${c.pesanSync ?? '-'}');
+      } else {
+        _snack('Catatan bidan tersimpan dan terkirim ke server.');
+      }
+    }
+  }
+
+  /// Penanda mode offline di atas daftar.
+  Widget _bannerOffline() {
+    return kartuBidan(
+      warna: AppColors.kuningMuda,
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.cloud_off, color: AppColors.kuning),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Mode offline: antrean diambil dari data di HP. Catatan pemeriksaan tetap '
+              'tersimpan dan dikirim otomatis saat HP kembali online.',
+              style: TextStyle(fontSize: 16, height: 1.35),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   // -------------------------------------------------------------------------
@@ -360,6 +546,7 @@ class _BidanHasilPendataanPageState extends State<BidanHasilPendataanPage> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(16),
                   children: [
+                    if (!_memuat && _gagal == null && _offline) _bannerOffline(),
                     if (!_memuat && _gagal == null && mulaiNanti != null)
                       _bannerBelumMulai(mulaiNanti),
                     if (_memuat)
@@ -508,15 +695,25 @@ class _BidanHasilPendataanPageState extends State<BidanHasilPendataanPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          selesai
-                              ? 'Sudah dicatat'
-                              : giliran
-                                  ? 'Catat sekarang'
-                                  : 'Menunggu giliran',
+                          d.gagalTerkirim
+                              ? 'Gagal terkirim · ketuk untuk memilih'
+                              : d.belumTerkirim
+                                  ? 'Sudah dicatat · belum terkirim'
+                                  : selesai
+                                      ? 'Sudah dicatat'
+                                      : giliran
+                                          ? 'Catat sekarang'
+                                          : 'Menunggu giliran',
                           style: TextStyle(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w600,
-                            color: (selesai || giliran) ? _hijauHeader : AppColors.teksRedup,
+                            color: d.gagalTerkirim
+                                ? AppColors.merah
+                                : d.belumTerkirim
+                                    ? AppColors.kuning
+                                    : (selesai || giliran)
+                                        ? _hijauHeader
+                                        : AppColors.teksRedup,
                           ),
                         ),
                       ],

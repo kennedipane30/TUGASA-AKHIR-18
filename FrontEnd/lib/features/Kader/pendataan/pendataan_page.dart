@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/config/api_client.dart';
+import '../../../core/lokal/local_database.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../service/kbm_model.dart';
 import '../../../service/imunisasi_service.dart' show usiaDariLahir;
+import '../../../service/sinkron_service.dart';
 import '../../OrangTua/pendaftaran/pendaftaran_page.dart';
 import 'catat_pengukuran_page.dart';
 import 'edit_pengukuran_page.dart';
@@ -116,6 +118,11 @@ class AntreanKader {
   final bool sudahDicatatBidan;
   final PenilaianTimbang? penilaian;
 
+  /// Status pengukuran di HP (offline-first): null = tidak ada data HP yang
+  /// tertunda; StatusLokal.pending = belum terkirim; StatusLokal.gagal = ditolak server.
+  final String? statusLokal;
+  final String? pesanLokal;
+
   AntreanKader({
     required this.pendaftaranId,
     required this.anakId,
@@ -128,7 +135,28 @@ class AntreanKader {
     required this.sudahDiukur,
     required this.sudahDicatatBidan,
     this.penilaian,
+    this.statusLokal,
+    this.pesanLokal,
   });
+
+  AntreanKader _denganLokal({required bool diukur, String? status, String? pesan}) => AntreanKader(
+        pendaftaranId: pendaftaranId,
+        anakId: anakId,
+        nama: nama,
+        jk: jk,
+        tanggalLahir: tanggalLahir,
+        usiaBulan: usiaBulan,
+        nomor: nomor,
+        sumber: sumber,
+        sudahDiukur: diukur,
+        sudahDicatatBidan: sudahDicatatBidan,
+        penilaian: penilaian,
+        statusLokal: status,
+        pesanLokal: pesan,
+      );
+
+  bool get belumTerkirim => statusLokal == StatusLokal.pending;
+  bool get gagalTerkirim => statusLokal == StatusLokal.gagal;
 
   factory AntreanKader.fromApi(Map<String, dynamic> j) => AntreanKader(
         pendaftaranId: j['pendaftaran_id']?.toString() ?? '',
@@ -181,9 +209,128 @@ class AntreanKader {
 
     return list;
   }
+
+  /// Antrean dari database lokal HP (saat server tidak dapat dihubungi).
+  static Future<List<AntreanKader>> ambilLokal(String jadwalId) async {
+    final rows = await LocalDatabase.instance.antreanJadwal(jadwalId);
+    final now = DateTime.now();
+    return [
+      for (final r in rows)
+        AntreanKader(
+          pendaftaranId: r.pendaftaran.id,
+          anakId: r.anak.id,
+          nama: r.anak.nama,
+          jk: r.anak.jenisKelamin,
+          tanggalLahir: _tglLahir(r.anak.tanggalLahir),
+          usiaBulan: _usiaBulanPenuh(_tglLahir(r.anak.tanggalLahir), now),
+          nomor: r.pendaftaran.nomorAntrean,
+          sumber: r.pendaftaran.sumber,
+          sudahDiukur: r.pengukuran != null,
+          sudahDicatatBidan: r.pemeriksaan != null,
+        ),
+    ];
+  }
+
+  /// Tandai anak yang pengukurannya masih tertunda / gagal di HP: dianggap sudah
+  /// diukur (data aman di HP) dan diberi keterangan status kirimnya.
+  static Future<List<AntreanKader>> gabungLokal(List<AntreanKader> list) async {
+    final db = LocalDatabase.instance;
+    final out = <AntreanKader>[];
+    for (final a in list) {
+      final u = await db.pengukuranUntuk(a.pendaftaranId);
+      if (u == null || u.statusData == StatusLokal.tersinkron) {
+        out.add(a._denganLokal(diukur: a.sudahDiukur || u != null));
+      } else {
+        out.add(a._denganLokal(diukur: true, status: u.statusData, pesan: u.pesanSync));
+      }
+    }
+    return out;
+  }
 }
 
+int _usiaBulanPenuh(DateTime? lahir, DateTime pada) {
+  if (lahir == null) return 0;
+  var b = (pada.year - lahir.year) * 12 + pada.month - lahir.month;
+  if (pada.day < lahir.day) b--;
+  return b < 0 ? 0 : b;
+}
+
+/// Hasil memuat antrean pendataan: dari server, atau dari HP bila offline.
+class DataAntreanKader {
+  final JadwalTerdekatData? jadwal;
+  final List<AntreanKader> antrean;
+  final bool offline;
+
+  const DataAntreanKader(this.jadwal, this.antrean, {this.offline = false});
+}
+
+/// Gangguan jaringan (bukan error dari server): pakai data di HP.
+bool galatJaringan(Object e) =>
+    e is DioException &&
+    e.response == null &&
+    (e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.sendTimeout ||
+        e.type == DioExceptionType.receiveTimeout ||
+        e.type == DioExceptionType.connectionError ||
+        e.type == DioExceptionType.unknown);
+
+/// Muat jadwal terdekat & antrean: server lebih dulu; bila tidak dapat dihubungi,
+/// dari database lokal HP. Pengukuran yang belum terkirim selalu ikut ditandai.
+Future<DataAntreanKader> muatAntreanKader() async {
+  try {
+    final j = await JadwalTerdekatData.ambil();
+    final list = j == null ? <AntreanKader>[] : await AntreanKader.ambil(j.id);
+    return DataAntreanKader(j, await AntreanKader.gabungLokal(list));
+  } catch (e) {
+    if (!galatJaringan(e)) rethrow;
+    final r = await LocalDatabase.instance.jadwalAktifTerdekat();
+    if (r == null) {
+      throw StateError('Tidak ada jaringan dan data posyandu belum tersimpan di HP. '
+          'Sambungkan internet sekali untuk mengambil data antrean.');
+    }
+    final tgl = DateTime.tryParse(r.tanggal) ?? DateTime.now();
+    final j = JadwalTerdekatData(
+      id: r.id,
+      tanggal: tgl,
+      jamMulai: r.jamMulai.length >= 5 ? r.jamMulai.substring(0, 5) : r.jamMulai,
+      jamSelesai: (r.jamSelesai ?? '').length >= 5 ? r.jamSelesai!.substring(0, 5) : (r.jamSelesai ?? ''),
+      lokasi: r.lokasi,
+      pendaftaranBuka: null,
+      checkinBuka: null,
+      anak: const [],
+    );
+    final list = await AntreanKader.ambilLokal(r.id);
+    return DataAntreanKader(j, await AntreanKader.gabungLokal(list), offline: true);
+  }
+}
+
+/// Simpan pengukuran di HP lebih dulu (status pending); worker sinkron mengirimnya.
+Future<void> simpanPengukuranLokal(
+  AntreanKader a, {
+  required double bb,
+  required double tb,
+  double? lk,
+  double? lila,
+  required String keluhan,
+  required bool sakit,
+  required bool asi,
+  required String catatan,
+}) =>
+    LocalDatabase.instance.simpanPengukuran(
+      pendaftaranId: a.pendaftaranId,
+      anakId: a.anakId,
+      bbKg: bb,
+      tbCm: tb,
+      lingkarKepalaCm: lk,
+      lilaCm: lila,
+      keluhan: keluhan,
+      sedangSakit: sakit,
+      asiEksklusif: asi,
+      catatan: catatan,
+    );
+
 String pesanErrorPendataan(Object e) {
+  if (e is StateError) return e.message;
   if (e is DioException) {
     final d = e.response?.data;
     if (d is Map && d['error'] != null) return d['error'].toString();
@@ -288,6 +435,7 @@ class _KaderPendataanPageState extends State<KaderPendataanPage> {
 
   /// Filter daftar: false = Belum Dicatat, true = Sudah Dicatat.
   bool _lihatSudah = false;
+  bool _offline = false;
   bool _memuat = true;
   String? _gagal;
   Timer? _jam;
@@ -319,15 +467,14 @@ class _KaderPendataanPageState extends State<KaderPendataanPage> {
 
   Future<void> _muat() async {
     try {
-      final j = await JadwalTerdekatData.ambil();
-      final list =
-          j == null ? <AntreanKader>[] : await AntreanKader.ambil(j.id);
+      final data = await muatAntreanKader();
 
       if (!mounted) return;
 
       setState(() {
-        _jadwal = j;
-        _antrean = list;
+        _jadwal = data.jadwal;
+        _antrean = data.antrean;
+        _offline = data.offline;
         _gagal = null;
         _memuat = false;
       });
@@ -372,8 +519,14 @@ class _KaderPendataanPageState extends State<KaderPendataanPage> {
     // Bidan boleh mencatat lebih dulu; kader tetap dapat mengukur / mengubah.
     // Setelah jadwal selesai, perubahan ditolak server (pesan tampil dari server).
 
+    // Data HP ditolak server: kader memilih pakai data server atau mengubah lagi.
+    if (a.gagalTerkirim) {
+      final ubah = await _tanyaDataGagal(a);
+      if (ubah != true) return;
+    }
+
     // Belum diukur: halaman Catat. Sudah diukur: halaman Edit.
-    final hasil = await Navigator.push<String>(
+    final kembali = await Navigator.push<String>(
       context,
       MaterialPageRoute(
         builder: (_) => a.sudahDiukur
@@ -382,9 +535,24 @@ class _KaderPendataanPageState extends State<KaderPendataanPage> {
       ),
     );
 
-    if (hasil != null) {
+    if (kembali != null) {
+      // Data sudah aman di HP; kirim sekarang bila online (tanpa menahan kader).
+      await SinkronService.instance.sinkronSekarang();
       await _muat();
       if (!mounted) return;
+      final lokal = await LocalDatabase.instance.pengukuranUntuk(a.pendaftaranId);
+      if (!mounted) return;
+      if (lokal != null && lokal.statusData == StatusLokal.pending) {
+        _snack('Data tersimpan di HP dan akan dikirim otomatis saat online.');
+        return;
+      }
+      if (lokal != null && lokal.statusData == StatusLokal.gagal) {
+        _snack('Data tersimpan di HP tetapi ditolak server: ${lokal.pesanSync ?? '-'}');
+        return;
+      }
+      final hasil = (lokal != null && lokal.peringatanValidasi.isNotEmpty)
+          ? lokal.peringatanValidasi
+          : kembali;
       AntreanKader? baru;
       for (final x in _antrean) {
         if (x.pendaftaranId == a.pendaftaranId) baru = x;
@@ -424,6 +592,73 @@ class _KaderPendataanPageState extends State<KaderPendataanPage> {
         ),
       );
     }
+  }
+
+  /// Data pengukuran HP ditolak server (konflik / jadwal selesai / tidak valid).
+  /// true = kader memilih mengubah lagi; false/null = selesai (pakai data server / batal).
+  Future<bool?> _tanyaDataGagal(AntreanKader a) async {
+    final db = LocalDatabase.instance;
+    final lokal = await db.pengukuranUntuk(a.pendaftaranId);
+    if (!mounted || lokal == null) return true;
+    final dikunci = lokal.statusServer == 'dikunci';
+    final pilih = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Data ${a.nama} gagal terkirim'),
+        content: Text(
+          '${lokal.pesanSync ?? 'Data ditolak server.'}\n\n'
+          'Data di HP: BB ${_angka(lokal.bbKg)} kg, TB ${_angka(lokal.tbCm)} cm.'
+          '${dikunci ? '' : '\n\nPilih "Ubah lagi" untuk memperbaiki lalu mengirim ulang.'}',
+          style: const TextStyle(fontSize: 16.5, height: 1.4),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'server'),
+            child: const Text('Pakai data server'),
+          ),
+          if (!dikunci)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'ubah'),
+              child: const Text('Ubah lagi'),
+            ),
+        ],
+      ),
+    );
+    if (pilih == 'server') {
+      await db.pakaiDataServerPengukuran(lokal.id);
+      await _muat();
+      _snack('Data HP diganti dengan data server.');
+      return false;
+    }
+    return pilih == 'ubah';
+  }
+
+  static String _angka(double v) =>
+      (v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString()).replaceAll('.', ',');
+
+  /// Penanda mode offline di atas daftar.
+  Widget _bannerOffline() {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: _dekorKartu(warna: AppColors.kuningMuda),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.cloud_off, color: AppColors.kuning),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Mode offline: antrean diambil dari data di HP. Pengukuran tetap '
+              'tersimpan dan dikirim otomatis saat HP kembali online.',
+              style: TextStyle(fontSize: 16, height: 1.35),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   // -------------------------------------------------------------------------
@@ -493,6 +728,7 @@ class _KaderPendataanPageState extends State<KaderPendataanPage> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(16),
                   children: [
+                    if (!_memuat && _gagal == null && _offline) _bannerOffline(),
                     // Pesan "sesi belum dimulai" hanya muncul bila sudah ada anak yang check-in.
                     if (!_memuat && _gagal == null && mulaiNanti != null && _antrean.isNotEmpty)
                       _bannerBelumMulai(mulaiNanti),
@@ -583,13 +819,18 @@ class _KaderPendataanPageState extends State<KaderPendataanPage> {
     final belumMulai = _mulaiNanti != null;
     final selesai = a.sudahDiukur;
     final giliran = !selesai && !belumMulai && _giliran?.pendaftaranId == a.pendaftaranId;
-    final status = a.sudahDicatatBidan
+    final statusDasar = a.sudahDicatatBidan
         ? (selesai ? 'Sudah dicatat bidan' : 'Dicatat bidan · belum diukur')
         : selesai
             ? 'Sudah diukur'
             : giliran
                 ? 'Catat sekarang'
                 : 'Menunggu giliran';
+    final status = a.gagalTerkirim
+        ? 'Gagal terkirim · ketuk untuk memilih'
+        : a.belumTerkirim
+            ? '$statusDasar · belum terkirim'
+            : statusDasar;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: DecoratedBox(
@@ -637,7 +878,13 @@ class _KaderPendataanPageState extends State<KaderPendataanPage> {
                           style: TextStyle(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w600,
-                            color: (selesai || giliran) ? hijauHeaderPendataan : AppColors.teksRedup,
+                            color: a.gagalTerkirim
+                                ? AppColors.merah
+                                : a.belumTerkirim
+                                    ? AppColors.kuning
+                                    : (selesai || giliran)
+                                        ? hijauHeaderPendataan
+                                        : AppColors.teksRedup,
                           ),
                         ),
                       ],

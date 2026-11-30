@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/config/api_client.dart';
+import '../../../core/lokal/local_database.dart';
 import '../../../core/theme/app_colors.dart';
 import 'pendataan_page.dart';
 
@@ -282,30 +283,58 @@ class _EditPengukuranPageState extends State<EditPengukuranPage> {
         : d.toString();
   }
 
+  void _isiForm(Map d) {
+    _bb.text = _angkaTeks(d['bb_kg']);
+    _tb.text = _angkaTeks(d['tb_cm']);
+    _lk.text = _angkaTeks(d['lingkar_kepala_cm']);
+    _lila.text = _angkaTeks(d['lila_cm']);
+    _keluhan.text = d['keluhan']?.toString() ?? '';
+    _catatan.text = d['catatan']?.toString() ?? '';
+    _sakit = d['sedang_sakit'] == true;
+    _asi = d['asi_eksklusif'] == true;
+  }
+
+  Map<String, dynamic> _dariLokal(PengukuranRow u) => {
+        'bb_kg': u.bbKg,
+        'tb_cm': u.tbCm,
+        'lingkar_kepala_cm': u.lingkarKepalaCm,
+        'lila_cm': u.lilaCm,
+        'keluhan': u.keluhan,
+        'catatan': u.catatan,
+        'sedang_sakit': u.sedangSakit,
+        'asi_eksklusif': u.asiEksklusif,
+      };
+
+  /// Data yang diubah: pengukuran di HP yang belum terkirim lebih dulu; bila tidak
+  /// ada, data terbaru dari server; bila offline, salinan di HP.
   Future<void> _muatData() async {
-    try {
-      final r = await ApiClient.dio.get(
-        '/kader/pendaftaran/${widget.anak.pendaftaranId}/pengukuran',
-        options: Options(
-          receiveTimeout: const Duration(seconds: 15),
-        ),
-      );
+    final lokal = await LocalDatabase.instance.pengukuranUntuk(widget.anak.pendaftaranId);
+    if (lokal != null && lokal.statusData != StatusLokal.tersinkron) {
+      _isiForm(_dariLokal(lokal));
+    } else {
+      try {
+        final r = await ApiClient.dio.get(
+          '/kader/pendaftaran/${widget.anak.pendaftaranId}/pengukuran',
+          options: Options(
+            receiveTimeout: const Duration(seconds: 15),
+          ),
+        );
 
-      dynamic d = r.data;
-      if (d is Map && d.containsKey('data')) d = d['data'];
+        dynamic d = r.data;
+        if (d is Map && d.containsKey('data')) d = d['data'];
 
-      if (d is Map) {
-        _bb.text = _angkaTeks(d['bb_kg']);
-        _tb.text = _angkaTeks(d['tb_cm']);
-        _lk.text = _angkaTeks(d['lingkar_kepala_cm']);
-        _lila.text = _angkaTeks(d['lila_cm']);
-        _keluhan.text = d['keluhan']?.toString() ?? '';
-        _catatan.text = d['catatan']?.toString() ?? '';
-        _sakit = d['sedang_sakit'] == true;
-        _asi = d['asi_eksklusif'] == true;
+        if (d is Map) {
+          _isiForm(d);
+        } else if (lokal != null) {
+          _isiForm(_dariLokal(lokal));
+        }
+      } catch (e) {
+        if (lokal != null && galatJaringan(e)) {
+          _isiForm(_dariLokal(lokal));
+        } else {
+          _galat = pesanErrorPendataan(e);
+        }
       }
-    } catch (e) {
-      _galat = pesanErrorPendataan(e);
     }
 
     if (mounted) {
@@ -353,38 +382,28 @@ class _EditPengukuranPageState extends State<EditPengukuranPage> {
       _galat = null;
     });
 
+    // Offline-first: simpan di HP lebih dulu (tidak menunggu internet).
+    // Halaman Pendataan lalu mengirimnya ke server bila online.
     try {
-      final r = await ApiClient.dio.put(
-        '/kader/pendaftaran/${widget.anak.pendaftaranId}/pengukuran',
-        data: {
-          'bb_kg': bb,
-          'tb_cm': tb,
-          if (lk != null) 'lingkar_kepala_cm': lk,
-          if (lila != null) 'lila_cm': lila,
-          'keluhan': _keluhan.text.trim(),
-          'sedang_sakit': _sakit,
-          'asi_eksklusif': _asi,
-          'catatan': _catatan.text.trim(),
-        },
-        options: Options(
-          receiveTimeout: const Duration(seconds: 15),
-        ),
+      await simpanPengukuranLokal(
+        widget.anak,
+        bb: bb,
+        tb: tb,
+        lk: lk,
+        lila: lila,
+        keluhan: _keluhan.text.trim(),
+        sakit: _sakit,
+        asi: _asi,
+        catatan: _catatan.text.trim(),
       );
 
-      dynamic d = r.data;
-      if (d is Map && d.containsKey('data')) d = d['data'];
-
-      final peringatan = d is Map
-          ? d['peringatan_validasi']?.toString() ?? ''
-          : '';
-
       if (mounted) {
-        Navigator.pop(context, peringatan);
+        Navigator.pop(context, '');
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _galat = pesanErrorPendataan(e);
+          _galat = 'Data gagal disimpan di HP: $e';
           _kirim = false;
         });
       }

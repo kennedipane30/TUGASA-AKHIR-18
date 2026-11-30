@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../core/config/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/widgets/status_gizi_widget.dart';
@@ -15,6 +14,8 @@ import '../../../service/kpsp_service.dart';
 import '../../OrangTua/pendaftaran/pendaftaran_page.dart' show RencanaAnakJadwal;
 import '../imunisasi/imunisasi_anak_page.dart';
 import '../imunisasi/imunisasi_lihat_body.dart' show tampilkanBuktiImunisasi;
+import '../../../core/lokal/local_database.dart' show LocalDatabase;
+import 'detail_bidan_lokal.dart';
 
 part 'form_pemeriksaan.dart';
 part 'form_suplemen_page.dart';
@@ -68,14 +69,10 @@ class _CatatPemeriksaanState extends State<CatatPemeriksaanPage>
   @override
   Future<void> _muat() async {
     try {
-      final r = await ApiClient.dio.get(
-        '/bidan/pendaftaran/${widget.pendaftaranId}',
-        options: Options(receiveTimeout: const Duration(seconds: 15)),
-      );
-
-      dynamic d = r.data;
-      if (d is Map && d.containsKey('data')) d = d['data'];
-      final detail = Map<String, dynamic>.from(d as Map);
+      // Offline-first: server lebih dulu (salinannya disimpan di HP); bila
+      // offline, salinan di HP. Isian bidan yang belum terkirim ikut ditampilkan.
+      final hasilDetail = await ambilDetailBidan(widget.pendaftaranId);
+      final detail = hasilDetail.detail;
 
       // Waktu mulai sesi posyandu.
       final jd = detail['jadwal'];
@@ -201,7 +198,9 @@ class _CatatPemeriksaanState extends State<CatatPemeriksaanPage>
       KartuImunisasi? kartu;
       String? gagalKartu;
       final anakId = (detail['anak'] is Map) ? (detail['anak']['id']?.toString() ?? '') : '';
-      if (anakId.isNotEmpty) {
+      if (hasilDetail.offline) {
+        gagalKartu = 'Kartu imunisasi tidak dapat dimuat saat offline.';
+      } else if (anakId.isNotEmpty) {
         try {
           kartu = await _svcImunisasi.kartuAnak(anakId);
         } catch (e) {

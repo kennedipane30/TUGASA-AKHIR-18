@@ -15,12 +15,7 @@ export 'tabel_lokal.dart' show StatusLokal;
 part 'local_database.g.dart';
 
 /// Database lokal PosyanduCare (offline-first).
-///
-/// - File: posyanducare.db di folder privat aplikasi (sandbox Android).
-/// - Enkripsi: SQLite3MultipleCiphers dengan skema SQLCipher v4; kunci acak di Keystore.
-/// - Semua tampilan pendataan membaca dari sini, sehingga tetap jalan saat offline.
-///
-/// Setelah mengubah tabel, jalankan: dart run build_runner build
+
 @DriftDatabase(tables: [
   JadwalLokal,
   AnakLokal,
@@ -364,7 +359,12 @@ class LocalDatabase extends _$LocalDatabase {
       '(SELECT MIN(d) FROM ('
       'SELECT diubah_lokal AS d FROM pengukuran_lokal WHERE status_data = ?1 '
       'UNION ALL SELECT diubah_lokal AS d FROM pemeriksaan_lokal WHERE status_data = ?1'
-      ')) AS tertua',
+      ')) AS tertua, '
+      // Jumlah hari (sesi) berbeda yang datanya belum terkirim.
+      '(SELECT COUNT(DISTINCT h) FROM ('
+      "SELECT date(diubah_lokal / 1000, 'unixepoch', 'localtime') AS h FROM pengukuran_lokal WHERE status_data = ?1 "
+      "UNION ALL SELECT date(diubah_lokal / 1000, 'unixepoch', 'localtime') AS h FROM pemeriksaan_lokal WHERE status_data = ?1"
+      ')) AS sesi',
       variables: [
         Variable.withString(StatusLokal.pending),
         Variable.withString(StatusLokal.gagal),
@@ -376,6 +376,7 @@ class LocalDatabase extends _$LocalDatabase {
         pending: r.read<int>('pending'),
         gagal: r.read<int>('gagal'),
         tertua: tertua == null ? null : DateTime.fromMillisecondsSinceEpoch(tertua),
+        sesi: r.read<int>('sesi'),
       );
     });
   }
@@ -508,6 +509,19 @@ class LocalDatabase extends _$LocalDatabase {
 
   Future<JadwalRow?> jadwal(String id) =>
       (select(jadwalLokal)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+  /// Jadwal aktif terdekat (hari ini atau sesudahnya) dari salinan lokal,
+  /// dipakai saat server tidak dapat dihubungi.
+  Future<JadwalRow?> jadwalAktifTerdekat() {
+    final n = DateTime.now();
+    final hariIni = '${n.year.toString().padLeft(4, '0')}-'
+        '${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
+    return (select(jadwalLokal)
+          ..where((t) => t.status.equals('terjadwal') & t.tanggal.isBiggerOrEqualValue(hariIni))
+          ..orderBy([(t) => OrderingTerm.asc(t.tanggal), (t) => OrderingTerm.asc(t.jamMulai)])
+          ..limit(1))
+        .getSingleOrNull();
+  }
 
   // ------------------------------------------------------------------ logout / ganti akun
 
@@ -657,7 +671,17 @@ class RingkasanAntrean {
   final int pending;
   final int gagal;
   final DateTime? tertua;
-  const RingkasanAntrean({required this.pending, required this.gagal, this.tertua});
+
+  /// Jumlah hari posyandu berbeda yang datanya belum terkirim:
+  /// 1 = peringatan kuning, 2 atau lebih = peringatan merah.
+  final int sesi;
+
+  const RingkasanAntrean({
+    required this.pending,
+    required this.gagal,
+    this.tertua,
+    this.sesi = 0,
+  });
 }
 
 /// Satu anak dalam antrean pendataan (dibaca dari database lokal).

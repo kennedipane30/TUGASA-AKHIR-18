@@ -44,12 +44,20 @@ class AuthService {
   }
 
   // Dipakai saat aplikasi dibuka untuk memulihkan sesi dari token tersimpan
+  //
+  // Offline-first: bila server tidak dapat dihubungi (tidak ada jawaban), token
+  // TIDAK dihapus dan error diteruskan, supaya AuthProvider memakai data akun
+  // yang tersimpan di HP. Token hanya dihapus bila server menolaknya.
   Future<Map<String, dynamic>?> me() async {
+    final token = await TokenStorage.read();
+    if (token == null) return null;
     try {
-      final token = await TokenStorage.read();
-      if (token == null) return null;
       final res = await ApiClient.dio.get('/auth/me');
       return Map<String, dynamic>.from(res.data['user']);
+    } on DioException catch (e) {
+      if (e.response == null) rethrow;
+      await TokenStorage.clear();
+      return null;
     } catch (_) {
       await TokenStorage.clear();
       return null;

@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 import '../core/config/api_client.dart';
+import '../core/lokal/local_database.dart' show LocalDatabase;
 
 /// KPSP (Kuesioner Pra Skrining Perkembangan): skrining perkembangan anak yang
 /// diisi bidan saat sesi posyandu, 10 pertanyaan per kelompok umur.
@@ -16,7 +19,10 @@ class KpspService {
   ///
   /// Mengembalikan null bila gagal, supaya halaman catatan bidan tetap dapat
   /// dibuka walaupun lembar KPSP tidak dapat diambil.
+  /// Lembar KPSP sesuai umur. Salinannya disimpan di HP agar KPSP tetap dapat
+  /// diisi saat offline (lembar yang pernah dibuka saat online).
   Future<LembarKpsp?> lembar(int usiaBulan) async {
+    final kunci = 'kpsp_lembar:$usiaBulan';
     try {
       final r = await ApiClient.dio.get(
         '/bidan/kpsp/lembar',
@@ -26,9 +32,18 @@ class KpspService {
       dynamic d = r.data;
       if (d is Map && d.containsKey('data')) d = d['data'];
       if (d is! Map) return null;
+      try {
+        await LocalDatabase.instance.simpanInfo(kunci, jsonEncode(d));
+      } catch (_) {}
       return LembarKpsp.fromJson(Map<String, dynamic>.from(d));
     } catch (_) {
-      return null;
+      try {
+        final simpan = await LocalDatabase.instance.bacaInfo(kunci);
+        if (simpan == null) return null;
+        return LembarKpsp.fromJson(Map<String, dynamic>.from(jsonDecode(simpan) as Map));
+      } catch (_) {
+        return null;
+      }
     }
   }
 }

@@ -1,8 +1,6 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/config/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import 'pendataan_page.dart';
 
@@ -304,38 +302,28 @@ class _CatatPengukuranPageState extends State<CatatPengukuranPage> {
       _galat = null;
     });
 
+    // Offline-first: simpan di HP lebih dulu (tidak menunggu internet).
+    // Halaman Pendataan lalu mengirimnya ke server bila online.
     try {
-      final r = await ApiClient.dio.put(
-        '/kader/pendaftaran/${widget.anak.pendaftaranId}/pengukuran',
-        data: {
-          'bb_kg': bb,
-          'tb_cm': tb,
-          if (lk != null) 'lingkar_kepala_cm': lk,
-          if (lila != null) 'lila_cm': lila,
-          'keluhan': _keluhan.text.trim(),
-          'sedang_sakit': _sakit,
-          'asi_eksklusif': _asi,
-          'catatan': _catatan.text.trim(),
-        },
-        options: Options(
-          receiveTimeout: const Duration(seconds: 15),
-        ),
+      await simpanPengukuranLokal(
+        widget.anak,
+        bb: bb,
+        tb: tb,
+        lk: lk,
+        lila: lila,
+        keluhan: _keluhan.text.trim(),
+        sakit: _sakit,
+        asi: _asi,
+        catatan: _catatan.text.trim(),
       );
 
-      dynamic d = r.data;
-      if (d is Map && d.containsKey('data')) d = d['data'];
-
-      final peringatan = d is Map
-          ? d['peringatan_validasi']?.toString() ?? ''
-          : '';
-
       if (mounted) {
-        Navigator.pop(context, peringatan);
+        Navigator.pop(context, '');
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _galat = pesanErrorPendataan(e);
+          _galat = 'Data gagal disimpan di HP: $e';
           _kirim = false;
         });
       }

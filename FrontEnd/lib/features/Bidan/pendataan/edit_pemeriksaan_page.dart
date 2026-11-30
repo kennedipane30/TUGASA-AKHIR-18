@@ -45,14 +45,10 @@ class _EditPemeriksaanState extends State<EditPemeriksaanPage>
   @override
   Future<void> _muat() async {
     try {
-      final r = await ApiClient.dio.get(
-        '/bidan/pendaftaran/${widget.pendaftaranId}',
-        options: Options(receiveTimeout: const Duration(seconds: 15)),
-      );
-
-      dynamic d = r.data;
-      if (d is Map && d.containsKey('data')) d = d['data'];
-      final detail = Map<String, dynamic>.from(d as Map);
+      // Offline-first: server lebih dulu (salinannya disimpan di HP); bila
+      // offline, salinan di HP. Isian bidan yang belum terkirim ikut ditampilkan.
+      final hasilDetail = await ambilDetailBidan(widget.pendaftaranId);
+      final detail = hasilDetail.detail;
 
       // Waktu mulai sesi posyandu.
       final jd = detail['jadwal'];
@@ -147,7 +143,9 @@ class _EditPemeriksaanState extends State<EditPemeriksaanPage>
       KartuImunisasi? kartu;
       String? gagalKartu;
       final anakId = (detail['anak'] is Map) ? (detail['anak']['id']?.toString() ?? '') : '';
-      if (anakId.isNotEmpty) {
+      if (hasilDetail.offline) {
+        gagalKartu = 'Kartu imunisasi tidak dapat dimuat saat offline.';
+      } else if (anakId.isNotEmpty) {
         try {
           kartu = await _svcImunisasi.kartuAnak(anakId);
         } catch (e) {

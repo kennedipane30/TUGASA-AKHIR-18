@@ -219,9 +219,11 @@ mixin _FormPemeriksaan<T extends StatefulWidget> on State<T> {
 
     setState(() => _kirim = true);
     try {
-      await ApiClient.dio.put(
-        '/bidan/pendaftaran/$pendaftaranId/catatan',
-        data: {
+      // Offline-first: simpan di HP lebih dulu (tidak menunggu internet).
+      // Halaman Hasil Pendataan lalu mengirimnya ke server bila online.
+      await LocalDatabase.instance.simpanPemeriksaan(
+        pendaftaranId: pendaftaranId,
+        isi: {
           // Keluhan diambil dari pendataan kader; tanggal kunjungan ulang tidak dipakai.
           'catatan_evaluasi': _catatanOrtu.text.trim(),
           'saran_gizi': _saranGizi.text.trim(),
@@ -256,10 +258,9 @@ mixin _FormPemeriksaan<T extends StatefulWidget> on State<T> {
               }
           ],
         },
-        options: Options(receiveTimeout: const Duration(seconds: 15)),
       );
       if (!mounted) return;
-      _snack(modeEdit ? 'Perubahan catatan tersimpan' : 'Catatan bidan tersimpan');
+      _snack(modeEdit ? 'Perubahan catatan tersimpan di HP' : 'Catatan bidan tersimpan di HP');
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;

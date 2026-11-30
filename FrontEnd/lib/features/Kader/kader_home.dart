@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/lokal/local_database.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../service/sinkron_service.dart';
 import '../../core/utils/posyandu.dart';
 import '../../core/pages/checkin/qr_checkin_page.dart';
 import '../OrangTua/pendaftaran/pendaftaran_page.dart';
@@ -29,45 +31,36 @@ class _KaderHomeState extends State<KaderHome> {
   bool _memuat = true;
   String? _gagal;
 
-  bool _sinkronBerjalan = false;
-  int _tertunda = 0;
-  String _sinkronTerakhir = 'baru saja';
-
   @override
   void initState() {
     super.initState();
     _muat();
   }
 
+  /// Server lebih dulu; bila tidak dapat dihubungi, antrean dari database HP.
   Future<void> _muat() async {
     try {
-      final j = await JadwalTerdekatData.ambil();
-      final list = j == null ? <AntreanKader>[] : await AntreanKader.ambil(j.id);
+      final data = await muatAntreanKader();
       if (!mounted) return;
       setState(() {
-        _jadwal = j;
-        _antrean = list;
+        _jadwal = data.jadwal;
+        _antrean = data.antrean;
         _gagal = null;
         _memuat = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
-        _gagal = 'Gagal memuat data antrean dari server.';
+        _gagal = e is StateError ? e.message : 'Gagal memuat data antrean dari server.';
         _memuat = false;
       });
     }
   }
 
+  /// Tombol "Sinkronkan Sekarang": kirim antrean HP, ambil perubahan server.
   Future<void> _sinkronkan() async {
-    setState(() => _sinkronBerjalan = true);
+    await SinkronService.instance.sinkronSekarang();
     await _muat();
-    if (!mounted) return;
-    setState(() {
-      _sinkronBerjalan = false;
-      _tertunda = 0;
-      _sinkronTerakhir = 'baru saja';
-    });
   }
 
   Future<void> _bukaAntrean() async {
@@ -169,6 +162,7 @@ class _KaderHomeState extends State<KaderHome> {
       sapaan: _namaSapaan(user),
       kartuUtama: _kartuSesi(),
       children: [
+        _kartuSinkron(),
         _layananUtama(),
       ],
     );
@@ -262,6 +256,88 @@ class _KaderHomeState extends State<KaderHome> {
       ),
     );
   }
+
+  // -------------------------------------------------------------------------
+  // KARTU SINKRONISASI: jumlah data di HP yang belum terkirim ke server
+  // (kuning: 1 sesi belum terkirim, merah: 2 sesi atau lebih / ada yang ditolak)
+  // -------------------------------------------------------------------------
+  Widget _kartuSinkron() {
+    return StreamBuilder<RingkasanAntrean>(
+      stream: LocalDatabase.instance.pantauAntrean(),
+      builder: (context, snap) {
+        final r = snap.data ?? const RingkasanAntrean(pending: 0, gagal: 0);
+        return ValueListenableBuilder<StatusSinkron>(
+          valueListenable: SinkronService.instance.status,
+          builder: (context, st, _) {
+            final LencanaStatusHome lencana;
+            if (r.gagal > 0) {
+              lencana = LencanaStatusHome.jenis('bahaya', '${r.gagal} gagal terkirim');
+            } else if (r.pending > 0 && r.sesi >= 2) {
+              lencana = LencanaStatusHome.jenis('bahaya', '${r.sesi} sesi belum terkirim');
+            } else if (r.pending > 0) {
+              lencana = LencanaStatusHome.jenis('peringatan', '${r.pending} belum terkirim');
+            } else {
+              lencana = LencanaStatusHome.jenis('sukses', 'Semua terkirim');
+            }
+            final terakhir = st.terakhirBerhasil;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: KartuHome(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    KepalaKartuHome(
+                      ikon: Icons.sync_rounded,
+                      judul: 'Sinkronisasi Data',
+                      lencana: lencana,
+                    ),
+                    const SizedBox(height: 12),
+                    BarisInfoHome(
+                      Icons.cloud_upload_outlined,
+                      'Belum terkirim',
+                      r.pending == 0
+                          ? 'Tidak ada'
+                          : '${r.pending} data'
+                              '${r.tertua == null ? '' : ' (sejak ${formatTanggal(r.tertua!)})'}',
+                      warnaNilai: r.pending > 0 ? warnaPeringatanTeksHome : null,
+                    ),
+                    if (r.gagal > 0)
+                      BarisInfoHome(
+                        Icons.error_outline,
+                        'Gagal terkirim',
+                        '${r.gagal} data, buka Antrean Pendataan',
+                        warnaNilai: warnaErrorHome,
+                      ),
+                    BarisInfoHome(
+                      Icons.history_rounded,
+                      'Terakhir sinkron',
+                      terakhir == null ? '-' : _jamTanggal(terakhir),
+                    ),
+                    if (st.pesan != null && (r.pending > 0 || r.gagal > 0))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Text(
+                          st.pesan!,
+                          style: const TextStyle(fontSize: 14, height: 1.4, color: warnaTeksVarianHome),
+                        ),
+                      ),
+                    TombolUtamaHome(
+                      label: st.berjalan ? 'Menyinkronkan...' : 'Sinkronkan Sekarang',
+                      ikon: Icons.sync_rounded,
+                      onTap: st.berjalan ? null : _sinkronkan,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  static String _jamTanggal(DateTime t) =>
+      '${formatTanggal(t)}, ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
   // -------------------------------------------------------------------------
   // GRID LAYANAN (ikon memakai gambar yang sudah ada)
