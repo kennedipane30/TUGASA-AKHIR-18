@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'service/notifikasi_service.dart';
+import 'service/sinkron_service.dart';
 import 'core/widgets/role_home_scaffold.dart';
 import 'features/Sekretaris/sekretaris_home.dart';
 import 'features/Sekretaris/akun/kelola_akun_page.dart';
@@ -24,6 +25,13 @@ Future<void> main() async {
     await NotifikasiService.instance.init();
   } catch (e, st) {
     debugPrint('Notifikasi gagal diinisialisasi: $e');
+    debugPrintStack(stackTrace: st);
+  }
+  // Offline-first: pantau koneksi & sinkron otomatis (juga saat aplikasi tertutup).
+  try {
+    await SinkronService.instance.mulai();
+  } catch (e, st) {
+    debugPrint('Sinkron gagal dimulai: $e');
     debugPrintStack(stackTrace: st);
   }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../service/sinkron_service.dart';
 import 'auth_service.dart';
 
 class AuthProvider extends ChangeNotifier {
@@ -22,6 +23,8 @@ class AuthProvider extends ChangeNotifier {
   Future<void> restoreSession() async {
     try {
       user = await _svc.me().timeout(const Duration(seconds: 15));
+      // Sesi pulih: kirim antrean HP & ambil perubahan server.
+      SinkronService.instance.setelahSimpan();
     } catch (e) {
       debugPrint('restoreSession gagal: $e');
       user = null;
@@ -37,6 +40,8 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
     try {
       user = await _svc.login(noHp, pin);
+      // Login berhasil: ambil data posyandu ke database lokal & kirim antrean HP.
+      SinkronService.instance.setelahSimpan();
     } finally {
       loading = false;
       notifyListeners();
@@ -48,4 +53,4 @@ class AuthProvider extends ChangeNotifier {
     user = null;
     notifyListeners();
   }
-}
+} 

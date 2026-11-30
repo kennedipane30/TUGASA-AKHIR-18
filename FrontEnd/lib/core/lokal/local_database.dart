@@ -64,6 +64,10 @@ class LocalDatabase extends _$LocalDatabase {
           // Kunci salah / file rusak akan gagal di sini, bukan di tengah pemakaian.
           raw.select('SELECT count(*) FROM sqlite_master;');
           raw.execute('PRAGMA foreign_keys = ON;');
+          // Aplikasi & sinkron latar belakang (WorkManager) dapat membuka database
+          // bersamaan: tunggu kunci tulis, jangan langsung gagal.
+          raw.execute('PRAGMA busy_timeout = 5000;');
+          raw.select('PRAGMA journal_mode = WAL;');
         },
       );
     });
