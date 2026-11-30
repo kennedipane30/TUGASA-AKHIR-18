@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/config/api_client.dart';
+import '../../Bidan/imunisasi/imunisasi_lihat_body.dart' show tampilkanBuktiImunisasi;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/widgets/status_gizi_widget.dart';
@@ -143,6 +144,7 @@ class _Pemeriksaan {
   final String keluhan;
   final String evaluasi;
   final String saranGizi;
+  final String fotoBukti;
   final String saranAsuh;
   final DateTime? kunjunganUlang;
 
@@ -175,6 +177,7 @@ class _Pemeriksaan {
     required this.keluhan,
     required this.evaluasi,
     required this.saranGizi,
+    required this.fotoBukti,
     required this.saranAsuh,
     required this.kunjunganUlang,
     required this.imunisasi,
@@ -270,6 +273,7 @@ class _Pemeriksaan {
       keluhan: _teks(u?['keluhan']).isNotEmpty ? _teks(u?['keluhan']) : _teks(c?['keluhan']),
       evaluasi: _teks(c?['catatan_evaluasi']),
       saranGizi: _teks(c?['saran_gizi']),
+      fotoBukti: _teks(c?['foto_bukti']),
       saranAsuh: _teks(c?['saran_pola_asuh']),
       kunjunganUlang: _tgl(c?['tanggal_kunjungan_ulang']),
       imunisasi: imunisasi,

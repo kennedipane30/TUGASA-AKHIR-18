@@ -31,11 +31,7 @@ class _DaftarAnakPageState extends State<_DaftarAnakPage> {
       final d = await _get('$_prefix/jadwal/${widget.jadwalId}/anak');
       final list = _daftarPeta(d);
 
-      list.sort((a, b) {
-        final nomorA = int.tryParse(_teks(a['nomor_antrean'])) ?? (1 << 30);
-        final nomorB = int.tryParse(_teks(b['nomor_antrean'])) ?? (1 << 30);
-        return nomorA.compareTo(nomorB);
-      });
+      // Urutan dari server: siapa yang check-in lebih dulu.
 
       if (!mounted) return;
       setState(() {
@@ -107,8 +103,6 @@ class _DaftarAnakPageState extends State<_DaftarAnakPage> {
       );
 
   Widget _baris(Map<String, dynamic> a) {
-    final nomor = int.tryParse(_teks(a['nomor_antrean']));
-    final kode = nomor == null ? '-' : 'A-${nomor.toString().padLeft(3, '0')}';
     final diukur = a['sudah_diukur'] == true;
     final selesai = _teks(a['status_catatan']) == 'selesai';
     final usia = int.tryParse(_teks(a['usia_bulan'])) ?? 0;
@@ -137,7 +131,6 @@ class _DaftarAnakPageState extends State<_DaftarAnakPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _barisInfo('Antrean', kode, lebar: 110),
                 _barisInfo('Nama', _teks(a['nama']), lebar: 110),
                 _barisInfo('Jenis Kelamin',
                     _teks(a['jenis_kelamin']) == 'P' ? 'Perempuan' : 'Laki-laki', lebar: 110),
@@ -451,6 +444,14 @@ class _HasilAnakPageState extends State<_HasilAnakPage> {
                   _baris('Keluhan', _teks(c['keluhan'])),
                   _baris('Hasil pemeriksaan', _teks(c['catatan_evaluasi'])),
                   _baris('Catatan untuk orang tua', _teks(c['saran_gizi'])),
+                  if (_teks(c['foto_bukti']).isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => tampilkanBuktiImunisasi(context, _teks(c['foto_bukti'])),
+                      icon: const Icon(Icons.image_outlined),
+                      label: const Text('Lihat Foto Bukti'),
+                    ),
+                  ],
                   _baris(
                     'Kunjungan ulang',
                     ulang == null ? '' : _fmtTgl(ulang),

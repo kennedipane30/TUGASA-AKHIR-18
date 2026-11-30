@@ -80,8 +80,10 @@ class _DetailRiwayatPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = data;
     final t = d.tanggal;
-    final adaIsiCatatan =
-        d.evaluasi.isNotEmpty || d.saranGizi.isNotEmpty || d.keluhan.isNotEmpty;
+    final adaIsiCatatan = d.evaluasi.isNotEmpty ||
+        d.saranGizi.isNotEmpty ||
+        d.keluhan.isNotEmpty ||
+        d.fotoBukti.isNotEmpty;
 
     return Scaffold(
       backgroundColor: AppColors.latar,
@@ -137,6 +139,14 @@ class _DetailRiwayatPage extends StatelessWidget {
                         _blok('Keluhan', d.keluhan),
                         _blok('Hasil pemeriksaan', d.evaluasi),
                         _blok('Catatan untuk orang tua', d.saranGizi),
+                        if (d.fotoBukti.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: () => tampilkanBuktiImunisasi(context, d.fotoBukti),
+                            icon: const Icon(Icons.image_outlined),
+                            label: const Text('Lihat Foto Bukti'),
+                          ),
+                        ],
                       ],
                       if (d.kunjunganUlang != null) ...[
                         const SizedBox(height: 4),

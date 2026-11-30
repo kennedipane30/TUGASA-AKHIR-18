@@ -73,6 +73,7 @@ type CatatanBidanInput struct {
 	Imunisasi                []ImunisasiInput   `json:"vaksin"`
 	Suplemen              []SuplemenInput `json:"suplemen"`
 	Kpsp                  *KpspInput      `json:"kpsp"`
+	FotoBukti             string          `json:"foto_bukti"` // nama file dari POST /vaksin/bukti
 }
 
 type BidanItem struct {
@@ -297,10 +298,16 @@ func (s *PelayananService) SimpanCatatan(bidanID uint, pos string, pendaftaranID
 		return nil, err
 	}
 
+	// foto bukti pemeriksaan (opsional): nama file hasil unggah POST /vaksin/bukti
+	foto, err := cekNamaBukti(in.FotoBukti)
+	if err != nil {
+		return nil, err
+	}
+
 	// minimal satu isian
 	isi := strings.TrimSpace(in.CatatanEvaluasi + in.SaranGizi + in.SaranPolaAsuh + in.Keluhan + in.PenyakitPenyerta)
-	if isi == "" && len(in.Imunisasi) == 0 && len(in.Suplemen) == 0 && in.Kpsp == nil {
-		return nil, validasi("isi minimal satu catatan, imunisasi, suplemen, atau KPSP")
+	if isi == "" && len(in.Imunisasi) == 0 && len(in.Suplemen) == 0 && in.Kpsp == nil && foto == "" {
+		return nil, validasi("isi minimal satu catatan, imunisasi, suplemen, KPSP, atau foto bukti")
 	}
 	ulang, err := parseTanggalMendatang(in.TanggalKunjunganUlang)
 	if err != nil {
@@ -509,6 +516,7 @@ func (s *PelayananService) SimpanCatatan(bidanID uint, pos string, pendaftaranID
 		c.SaranGizi = strings.TrimSpace(in.SaranGizi)
 		c.SaranPolaAsuh = strings.TrimSpace(in.SaranPolaAsuh)
 		c.TanggalKunjunganUlang = ulang
+		c.FotoBukti = foto
 		if baru {
 			err = r.CreatePemeriksaan(c)
 		} else {

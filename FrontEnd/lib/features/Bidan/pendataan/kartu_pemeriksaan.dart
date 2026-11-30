@@ -388,7 +388,6 @@ mixin _KartuPemeriksaan<T extends StatefulWidget>
         if (_jadwalSelesai) _bannerJadwalSelesai(),
         kartuBidan(
           judul: nama,
-          kanan: 'Antrean $nomor',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -474,6 +473,7 @@ mixin _KartuPemeriksaan<T extends StatefulWidget>
         // lebih dulu, karena menentukan imunisasi mana yang boleh diberikan hari ini.
         if (!_riwayatOk) _kartuRiwayat(),
         _kartuImunisasi(),
+        _kartuFotoBukti(),
         _kartuSuplemen(),
         const SizedBox(height: 8),
       ],

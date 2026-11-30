@@ -966,14 +966,19 @@ class _ImunisasiLihatBodyState extends State<ImunisasiLihatBody> {
             _tombolHijau('Kirim', ikon: Icons.send_outlined, onPressed: () {
               if (c1.text.trim().isEmpty) return;
               simpanKedua?.call(c2.text.trim());
+              FocusScope.of(ctx).unfocus();
               Navigator.pop(ctx, c1.text.trim());
             }),
           ],
         ),
       ),
     );
-    c1.dispose();
-    c2.dispose();
+    // Controller dibuang setelah animasi penutupan lembar selesai, agar TextField
+    // tidak memakai controller yang sudah di-dispose (penyebab layar macet).
+    Future.delayed(const Duration(milliseconds: 600), () {
+      c1.dispose();
+      c2.dispose();
+    });
     return hasil;
   }
 
@@ -985,12 +990,14 @@ class _ImunisasiLihatBodyState extends State<ImunisasiLihatBody> {
           'atau tidak sadar, segera bawa ke puskesmas atau IGD terdekat.',
       label: 'Reaksi yang dialami anak',
     );
-    if (reaksi == null || reaksi.isEmpty) return;
+    if (reaksi == null || reaksi.isEmpty || !mounted) return;
     try {
       await _svc.laporKipi(r.id, reaksi);
+      if (!mounted) return;
       _snack('Laporan terkirim ke bidan');
       await _muat();
     } catch (e) {
+      if (!mounted) return;
       _snack(e.toString().replaceFirst('Exception: ', ''));
     }
   }

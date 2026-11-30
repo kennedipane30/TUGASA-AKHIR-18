@@ -400,6 +400,14 @@ class _HasilAnakPageState extends State<_HasilAnakPage> {
                   _baris('Keluhan', _teks(c['keluhan'])),
                   _baris('Hasil pemeriksaan', _teks(c['catatan_evaluasi'])),
                   _baris('Catatan untuk orang tua', _teks(c['saran_gizi'])),
+                  if (_teks(c['foto_bukti']).isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => tampilkanBuktiImunisasi(context, _teks(c['foto_bukti'])),
+                      icon: const Icon(Icons.image_outlined),
+                      label: const Text('Lihat Foto Bukti'),
+                    ),
+                  ],
                   _baris('Kunjungan ulang', ulang == null ? '' : _fmtTgl(ulang)),
                 ],
               ),

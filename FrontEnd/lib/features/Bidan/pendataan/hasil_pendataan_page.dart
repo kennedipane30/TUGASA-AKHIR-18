@@ -242,10 +242,7 @@ class _BidanHasilPendataanPageState extends State<BidanHasilPendataanPage> {
                 ),
               )
               .toList();
-
-          list.sort(
-            (a, b) => (a.nomor ?? 1 << 30).compareTo(b.nomor ?? 1 << 30),
-          );
+          // Urutan dari server: siapa yang check-in lebih dulu.
         }
       }
 
@@ -268,14 +265,12 @@ class _BidanHasilPendataanPageState extends State<BidanHasilPendataanPage> {
   }
 
   // Ketuk antrean: catatan belum ada -> Catat Pemeriksaan, sudah ada -> Edit Pemeriksaan.
-  /// Antrean berikutnya yang harus dicatat: nomor terkecil yang catatannya belum selesai.
+  /// Anak berikutnya yang harus dicatat: yang check-in paling awal dan belum selesai.
   _ItemBidan? get _giliran {
-    _ItemBidan? g;
     for (final d in _data) {
-      if (d.selesai || d.nomor == null) continue;
-      if (g == null || d.nomor! < g.nomor!) g = d;
+      if (!d.selesai) return d;
     }
-    return g;
+    return null;
   }
 
   Future<void> _bukaForm(_ItemBidan d) async {
@@ -284,10 +279,10 @@ class _BidanHasilPendataanPageState extends State<BidanHasilPendataanPage> {
       _snack('Sesi belum dimulai. Pendataan dapat dilakukan mulai pukul ${_jamMenit(mulai)} WIB');
       return;
     }
-    // Pencatatan harus berurutan sesuai nomor antrean.
+    // Pencatatan berurutan sesuai siapa yang check-in lebih dulu.
     final g = _giliran;
     if (!d.selesai && g != null && g.pendaftaranId != d.pendaftaranId) {
-      _snack('Catat sesuai urutan. Selesaikan antrean ${g.kodeNomor} terlebih dahulu.');
+      _snack('Catat sesuai urutan check-in. Selesaikan ${g.nama} terlebih dahulu.');
       return;
     }
     final ok = await Navigator.push<bool>(
@@ -501,10 +496,12 @@ class _BidanHasilPendataanPageState extends State<BidanHasilPendataanPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          d.kodeNomor,
+                          d.nama,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 30,
-                            height: 1.15,
+                            fontSize: 22,
+                            height: 1.25,
                             fontWeight: FontWeight.w700,
                             color: _teksGelap,
                           ),

@@ -163,7 +163,8 @@ func (r *JadwalRepository) ListPendaftaranJadwal(jadwalID uuid.UUID, status ...s
 	if len(status) > 0 {
 		q = q.Where("status_kehadiran IN ?", status)
 	}
-	err := q.Order("nomor_antrean ASC").Find(&list).Error
+	// Urut sesuai siapa yang check-in lebih dulu; yang belum check-in di akhir.
+	err := q.Order("waktu_checkin ASC NULLS LAST").Order("nomor_antrean ASC").Find(&list).Error
 	return list, err
 }
 

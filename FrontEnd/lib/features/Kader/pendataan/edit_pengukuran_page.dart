@@ -474,7 +474,6 @@ class _EditPengukuranPageState extends State<EditPengukuranPage> {
                       children: [
                         _kartu(
                           judul: widget.anak.nama,
-                          kanan: 'Antrean ${widget.anak.kodeNomor}',
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [

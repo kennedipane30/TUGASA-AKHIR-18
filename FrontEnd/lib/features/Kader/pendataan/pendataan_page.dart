@@ -158,7 +158,7 @@ class AntreanKader {
   }
 
   /// GET /kader/jadwal/:id/antrean (anak yang sudah check-in lewat scan orang tua),
-  /// diurutkan berdasarkan nomor antrean.
+  /// urutan dari server: siapa yang check-in lebih dulu.
   static Future<List<AntreanKader>> ambil(String jadwalId) async {
     final r = await ApiClient.dio.get(
       '/kader/jadwal/$jadwalId/antrean',
@@ -178,10 +178,6 @@ class AntreanKader {
           ),
         )
         .toList();
-
-    list.sort(
-      (a, b) => (a.nomor ?? 1 << 30).compareTo(b.nomor ?? 1 << 30),
-    );
 
     return list;
   }
@@ -353,14 +349,12 @@ class _KaderPendataanPageState extends State<KaderPendataanPage> {
       ..showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  /// Antrean berikutnya yang harus diukur: nomor terkecil yang belum diukur.
+  /// Anak berikutnya yang harus diukur: yang check-in paling awal dan belum diukur.
   AntreanKader? get _giliran {
-    AntreanKader? g;
     for (final a in _antrean) {
-      if (a.sudahDiukur || a.nomor == null) continue;
-      if (g == null || a.nomor! < g.nomor!) g = a;
+      if (!a.sudahDiukur) return a;
     }
-    return g;
+    return null;
   }
 
   Future<void> _ukur(AntreanKader a) async {
@@ -369,14 +363,14 @@ class _KaderPendataanPageState extends State<KaderPendataanPage> {
       _snack('Sesi belum dimulai. Pendataan dapat dilakukan mulai pukul ${_jamMenit(mulai)} WIB');
       return;
     }
-    // Pengukuran harus berurutan sesuai nomor antrean.
+    // Pengukuran berurutan sesuai siapa yang check-in lebih dulu.
     final g = _giliran;
     if (!a.sudahDiukur && g != null && g.pendaftaranId != a.pendaftaranId) {
-      _snack('Catat sesuai urutan. Selesaikan antrean ${g.kodeNomor} terlebih dahulu.');
+      _snack('Catat sesuai urutan check-in. Selesaikan ${g.nama} terlebih dahulu.');
       return;
     }
     if (a.sudahDicatatBidan) {
-      _snack('Antrean ${a.kodeNomor} sudah dicatat bidan dan tidak dapat diubah');
+      _snack('${a.nama} sudah dicatat bidan dan tidak dapat diubah');
       return;
     }
 
@@ -409,7 +403,7 @@ class _KaderPendataanPageState extends State<KaderPendataanPage> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('Hasil Penimbangan · ${a.kodeNomor}'),
+          title: Text('Hasil Penimbangan · ${a.nama}'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -629,10 +623,12 @@ class _KaderPendataanPageState extends State<KaderPendataanPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          a.kodeNomor,
+                          a.nama,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 30,
-                            height: 1.15,
+                            fontSize: 22,
+                            height: 1.25,
                             fontWeight: FontWeight.w700,
                             color: _teksGelap,
                           ),

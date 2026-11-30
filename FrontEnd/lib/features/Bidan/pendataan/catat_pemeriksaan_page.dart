@@ -93,6 +93,7 @@ class _CatatPemeriksaanState extends State<CatatPemeriksaanPage>
       if (c is Map) {
         _catatanOrtu.text = c['catatan_evaluasi']?.toString() ?? '';
         _saranGizi.text = c['saran_gizi']?.toString() ?? '';
+        _fotoBukti = c['foto_bukti']?.toString() ?? '';
       }
 
       // Riwayat imunisasi sebelum posyandu.

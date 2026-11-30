@@ -22,6 +22,7 @@ type PemeriksaanBidan struct {
 	SaranGizi             string         `gorm:"column:saran_gizi;type:text" json:"saran_gizi"`
 	SaranPolaAsuh         string         `gorm:"column:saran_pola_asuh;type:text" json:"saran_pola_asuh"`
 	TanggalKunjunganUlang *time.Time     `gorm:"column:tanggal_kunjungan_ulang;type:date" json:"tanggal_kunjungan_ulang"`
+	FotoBukti             string         `gorm:"column:foto_bukti;type:varchar(100)" json:"foto_bukti"`
 	TampilKeOrangTua      bool           `gorm:"column:tampil_ke_orang_tua;default:true" json:"tampil_ke_orang_tua"`
 	Pendaftaran           *Pendaftaran   `gorm:"foreignKey:PendaftaranID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"-"`
 	Pengukuran            *Pengukuran    `gorm:"foreignKey:PengukuranID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL" json:"-"`

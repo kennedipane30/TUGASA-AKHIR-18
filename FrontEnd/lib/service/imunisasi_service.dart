@@ -621,6 +621,9 @@ class ImunisasiService {
       case DioExceptionType.receiveTimeout:
         return 'Server tidak merespons. Periksa koneksi Anda.';
       default:
+        // Server menjawab tetapi tanpa pesan JSON (mis. 404/500): tampilkan kodenya.
+        final kode = e.response?.statusCode;
+        if (kode != null) return 'Terjadi kesalahan server (kode $kode). Coba lagi.';
         return 'Tidak dapat terhubung ke server';
     }
   }

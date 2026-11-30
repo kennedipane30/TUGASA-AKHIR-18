@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/config/api_client.dart';
+import '../imunisasi/imunisasi_lihat_body.dart' show tampilkanBuktiImunisasi;
 import '../../../core/theme/app_colors.dart';
 import '../../../service/kpsp_service.dart';
 import '../../../core/widgets/common_widgets.dart';

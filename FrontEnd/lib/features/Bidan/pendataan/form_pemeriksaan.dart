@@ -50,6 +50,10 @@ mixin _FormPemeriksaan<T extends StatefulWidget> on State<T> {
   final _catatanOrtu = TextEditingController();
   final _saranGizi = TextEditingController();
 
+  /// Foto bukti pemeriksaan (nama file di server), diunggah dari kamera / galeri.
+  String _fotoBukti = '';
+  bool _mengunggahBukti = false;
+
   /// Riwayat imunisasi sebelum posyandu.
   String _statusRiwayat = StatusRiwayatImunisasi.belumDitanya;
   List<RiwayatImunisasi> _riwayatLuar = [];
@@ -221,6 +225,7 @@ mixin _FormPemeriksaan<T extends StatefulWidget> on State<T> {
           // Keluhan diambil dari pendataan kader; tanggal kunjungan ulang tidak dipakai.
           'catatan_evaluasi': _catatanOrtu.text.trim(),
           'saran_gizi': _saranGizi.text.trim(),
+          'foto_bukti': _fotoBukti,
           'vaksin': [
             for (final e in _imunisasiDipilih.entries)
               {
@@ -261,6 +266,74 @@ mixin _FormPemeriksaan<T extends StatefulWidget> on State<T> {
       setState(() => _kirim = false);
       _snack(_pesanError(e));
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // FOTO BUKTI (di bawah imunisasi) — kamera atau galeri
+  // -------------------------------------------------------------------------
+  Future<void> _pilihFotoBukti() async {
+    final sumber = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ambil foto'),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Pilih dari galeri'),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (sumber == null) return;
+    final x = await ImagePicker().pickImage(source: sumber, maxWidth: 1600, imageQuality: 80);
+    if (x == null || !mounted) return;
+    setState(() => _mengunggahBukti = true);
+    try {
+      final nama = await _svcImunisasi.unggahBukti(x.path);
+      if (mounted) setState(() => _fotoBukti = nama);
+    } catch (e) {
+      _snack(e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _mengunggahBukti = false);
+    }
+  }
+
+  Widget _kartuFotoBukti() {
+    final ada = _fotoBukti.isNotEmpty;
+    return kartuBidan(
+      judul: 'Foto Bukti',
+      kanan: ada ? 'Terunggah' : 'Opsional',
+      child: Column(
+        children: [
+          if (ada) ...[
+            tombolGarisBidan('Lihat Foto',
+                ikon: Icons.image_outlined,
+                onPressed: () => tampilkanBuktiImunisasi(context, _fotoBukti)),
+            const SizedBox(height: 10),
+          ],
+          tombolGarisBidan(
+            _mengunggahBukti
+                ? 'Mengunggah...'
+                : (ada ? 'Ganti Foto' : 'Ambil Foto / Pilih dari Galeri'),
+            ikon: Icons.photo_camera_outlined,
+            onPressed: (_mengunggahBukti || _jadwalSelesai) ? null : _pilihFotoBukti,
+          ),
+          if (ada && !_jadwalSelesai)
+            TextButton(
+              onPressed: () => setState(() => _fotoBukti = ''),
+              child: const Text('Hapus foto', style: TextStyle(color: AppColors.merah)),
+            ),
+        ],
+      ),
+    );
   }
 
   // -------------------------------------------------------------------------
