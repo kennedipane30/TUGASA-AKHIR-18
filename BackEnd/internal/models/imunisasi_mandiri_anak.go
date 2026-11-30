@@ -17,8 +17,8 @@ type ImunisasiMandiriAnak struct {
 	Anak   *Anak     `gorm:"foreignKey:AnakID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"-"`
 
 	// NamaImunisasi: nama imunisasi sesuai keterangan / Buku KIA, mis. "Rotavirus".
-	NamaImunisasi string `gorm:"column:nama_vaksin;size:100;not null" json:"nama_vaksin"`
-	DosisKe    int16  `gorm:"column:dosis_ke;not null;default:1" json:"dosis_ke"`
+	NamaImunisasi string `gorm:"column:nama_imunisasi;size:100;not null" json:"nama_imunisasi"`
+	DosisKe       int16  `gorm:"column:dosis_ke;not null;default:1" json:"dosis_ke"`
 
 	TanggalPemberian time.Time `gorm:"column:tanggal_pemberian;type:date;not null" json:"tanggal_pemberian"`
 	Tempat           string    `gorm:"column:tempat;size:100;not null" json:"tempat"`
@@ -35,7 +35,7 @@ type ImunisasiMandiriAnak struct {
 	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
-func (ImunisasiMandiriAnak) TableName() string { return "vaksin_mandiri_anak" }
+func (ImunisasiMandiriAnak) TableName() string { return "imunisasi_mandiri_anak" }
 
 func (m *ImunisasiMandiriAnak) BeforeCreate(*gorm.DB) error {
 	if m.ID == uuid.Nil {

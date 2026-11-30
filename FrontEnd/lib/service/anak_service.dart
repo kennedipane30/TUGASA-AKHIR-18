@@ -296,7 +296,7 @@ class AnakItem {
         jumlahTimbang: _i(j['jumlah_timbang']),
         terakhir: j['terakhir'] is Map ? TimbangRingkas.fromJson(_m(j['terakhir'])) : null,
         bulanTidakDatang: _i(j['bulan_tidak_datang']),
-        imunisasi: ImunisasiRingkas.fromJson(_m(j['vaksin'])),
+        imunisasi: ImunisasiRingkas.fromJson(_m(j['imunisasi'])),
         tanggalArsip: _tgl(j['tanggal_arsip']),
         alasanArsip: _s(j['alasan_arsip']),
       );
@@ -345,7 +345,7 @@ class RingkasAnak {
         masalahGizi: _i(j['masalah_gizi']),
         stunting: _i(j['stunting']),
         duaTBgm: _i(j['dua_t_bgm']),
-        imunisasiTerlambat: _i(j['vaksin_terlambat']),
+        imunisasiTerlambat: _i(j['imunisasi_terlambat']),
         belumPernah: _i(j['belum_pernah']),
       );
 }

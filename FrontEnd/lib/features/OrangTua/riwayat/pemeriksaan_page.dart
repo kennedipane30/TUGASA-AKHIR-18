@@ -207,7 +207,7 @@ class _Pemeriksaan {
     final imunisasi = <_Imunisasi>[];
     for (final e in (j['imunisasi'] as List? ?? [])) {
       if (e is! Map) continue;
-      final id = _teks(e['jenis_vaksin_id']);
+      final id = _teks(e['jenis_imunisasi_id']);
       final kondisi = switch (_teks(e['kondisi_anak'])) {
         'sehat' => 'Sehat',
         'demam_ringan' => 'Demam ringan',
@@ -491,7 +491,7 @@ class _OrangTuaPemeriksaanPageState
   Future<Map<String, String>> _muatNamaImunisasi() async {
     try {
       final r = await ApiClient.dio.get(
-        '/vaksin',
+        '/imunisasi',
         options: Options(receiveTimeout: const Duration(seconds: 15)),
       );
       dynamic d = r.data;

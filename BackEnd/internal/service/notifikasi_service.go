@@ -41,7 +41,7 @@ type NotifikasiService struct {
 	loc  *time.Location
 
 	// pengingat imunisasi, Vitamin A, dan obat cacing (aktif setelah SetImunisasi)
-	imunisasi         *repository.ImunisasiRepository
+	imunisasi      *repository.ImunisasiRepository
 	muHarian       sync.Mutex
 	harianTerakhir string
 }
@@ -633,13 +633,13 @@ const (
 )
 
 type RencanaItem struct {
-	Jenis         string `json:"jenis"` // imunisasi | vitamin_a | obat_cacing
-	Kode          string `json:"kode"`
-	JenisImunisasiID string `json:"jenis_vaksin_id,omitempty"` // untuk centang otomatis di catatan bidan
-	Nama          string `json:"nama"`
-	DosisKe       int16  `json:"dosis_ke"`
-	Keterangan    string `json:"keterangan"`
-	Terlambat     bool   `json:"terlambat"`
+	Jenis            string `json:"jenis"` // imunisasi | vitamin_a | obat_cacing
+	Kode             string `json:"kode"`
+	JenisImunisasiID string `json:"jenis_imunisasi_id,omitempty"` // untuk centang otomatis di catatan bidan
+	Nama             string `json:"nama"`
+	DosisKe          int16  `json:"dosis_ke"`
+	Keterangan       string `json:"keterangan"`
+	Terlambat        bool   `json:"terlambat"`
 }
 
 type RencanaAnak struct {

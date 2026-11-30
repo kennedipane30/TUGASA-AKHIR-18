@@ -36,7 +36,7 @@ func (r *LaporanBulananRepository) ImunisasiPerJenis(pos string, dari, sampai ti
 	rows := []ImunisasiPerJenis{}
 	err := r.db.Table("imunisasi_anak AS i").
 		Select("j.nama AS nama, COUNT(i.id) AS jumlah").
-		Joins("JOIN jenis_vaksin j ON j.id = i.jenis_vaksin_id").
+		Joins("JOIN jenis_imunisasi j ON j.id = i.jenis_imunisasi_id").
 		Where("i.deleted_at IS NULL").
 		Where("i.sumber = ? AND i.status_konfirmasi = ?",
 			models.SumberImunisasiPosyandu, models.KonfirmasiImunisasiOK).

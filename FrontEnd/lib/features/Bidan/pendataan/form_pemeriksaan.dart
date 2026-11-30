@@ -226,10 +226,10 @@ mixin _FormPemeriksaan<T extends StatefulWidget> on State<T> {
           'catatan_evaluasi': _catatanOrtu.text.trim(),
           'saran_gizi': _saranGizi.text.trim(),
           'foto_bukti': _fotoBukti,
-          'vaksin': [
+          'imunisasi': [
             for (final e in _imunisasiDipilih.entries)
               {
-                'jenis_vaksin_id': e.key.split('|').first,
+                'jenis_imunisasi_id': e.key.split('|').first,
                 'dosis_ke': int.tryParse(e.key.split('|').last) ?? 1,
                 'kondisi_anak': _kondisi ?? '',
               }

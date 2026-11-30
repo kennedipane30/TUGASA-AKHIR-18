@@ -47,7 +47,7 @@ func Setup(db *gorm.DB) *gin.Engine {
 	notifSvc.SetImunisasi(imunisasiRepo)
 	jadwalSvc.SetNotifikasi(notifSvc)
 	pelayananSvc.SetNotifikasi(notifSvc) // "Rencana Hari Ini" di catatan bidan
-	imunisasiSvc.SetNotifikasi(notifSvc)    // laporan reaksi imunisasi (KIPI) ke bidan
+	imunisasiSvc.SetNotifikasi(notifSvc) // laporan reaksi imunisasi (KIPI) ke bidan
 
 	// master jenis imunisasi & jadwal imunisasi rutin Kemenkes (dibuat/diperbarui otomatis)
 	imunisasiSvc.SiapkanMaster()
@@ -107,11 +107,11 @@ func Setup(db *gorm.DB) *gin.Engine {
 	protected.POST("/auth/ubah-pin", pinH.UbahPIN)
 	protected.GET("/jadwal", jadwalH.List)
 	protected.GET("/jadwal/terdekat", jadwalH.Terdekat)
-	protected.GET("/vaksin", pelayananH.ListJenisImunisasi)
-	protected.GET("/vaksin/jadwal", imunisasiH.JadwalMaster)
-	protected.GET("/vaksin/anak/:anak_id", imunisasiH.KartuAnak)
-	protected.POST("/vaksin/bukti", imunisasiH.UnggahBukti) // orang tua & bidan (dicek di handler)
-	protected.GET("/vaksin/bukti/:nama", imunisasiH.AmbilBukti)
+	protected.GET("/imunisasi", pelayananH.ListJenisImunisasi)
+	protected.GET("/imunisasi/jadwal", imunisasiH.JadwalMaster)
+	protected.GET("/imunisasi/anak/:anak_id", imunisasiH.KartuAnak)
+	protected.POST("/imunisasi/bukti", imunisasiH.UnggahBukti) // orang tua & bidan (dicek di handler)
+	protected.GET("/imunisasi/bukti/:nama", imunisasiH.AmbilBukti)
 
 	// notifikasi (semua role)
 	protected.GET("/notifikasi", notifH.List)
@@ -143,7 +143,7 @@ func Setup(db *gorm.DB) *gin.Engine {
 	sekretaris.GET("/riwayat/jadwal", pelayananH.SekretarisRiwayatJadwal)
 	sekretaris.GET("/riwayat/jadwal/:id/anak", pelayananH.SekretarisRiwayatAnak)
 	sekretaris.GET("/riwayat/pendaftaran/:id", pelayananH.SekretarisRiwayatDetail)
-	sekretaris.GET("/vaksin/statistik", imunisasiH.Statistik)
+	sekretaris.GET("/imunisasi/statistik", imunisasiH.Statistik)
 	// rekap posyandu: status gizi, Vitamin A & obat cacing, anak tidak hadir
 	sekretaris.GET("/rekap/gizi", rekapH.Gizi)
 	sekretaris.GET("/rekap/suplemen", rekapH.Suplemen)
@@ -177,7 +177,7 @@ func Setup(db *gorm.DB) *gin.Engine {
 	ortu.GET("/jadwal/:id/kartu", jadwalH.Kartu)
 	ortu.GET("/riwayat", pelayananH.Riwayat)
 	// laporan reaksi setelah imunisasi (riwayat imunisasi awal dicatat bidan)
-	ortu.POST("/vaksin/riwayat/:id/kipi", imunisasiH.LaporKipi)
+	ortu.POST("/imunisasi/riwayat/:id/kipi", imunisasiH.LaporKipi)
 	// rujukan anak (lihat & unduh surat)
 	ortu.GET("/rujukan", rujukanH.DaftarOrangTua)
 	ortu.GET("/rujukan/:id", rujukanH.DetailOrangTua)
@@ -222,14 +222,14 @@ func Setup(db *gorm.DB) *gin.Engine {
 	bidan.GET("/riwayat/jadwal/:id/anak", pelayananH.BidanRiwayatAnak)
 	bidan.GET("/riwayat/pendaftaran/:id", pelayananH.BidanRiwayatDetail)
 	// imunisasi susulan (diberikan di luar sesi posyandu)
-	bidan.POST("/vaksin/riwayat", imunisasiH.CatatRiwayat)
-	bidan.DELETE("/vaksin/riwayat/:id", imunisasiH.HapusRiwayat)
-	bidan.PUT("/vaksin/riwayat/:id/konfirmasi", imunisasiH.KonfirmasiRiwayat)
-	bidan.PUT("/vaksin/riwayat/:id/kipi", imunisasiH.TindakLanjutKipi)
-	bidan.POST("/vaksin/anak/:anak_id/konfirmasi-selesai", imunisasiH.SelesaiKonfirmasi)
+	bidan.POST("/imunisasi/riwayat", imunisasiH.CatatRiwayat)
+	bidan.DELETE("/imunisasi/riwayat/:id", imunisasiH.HapusRiwayat)
+	bidan.PUT("/imunisasi/riwayat/:id/konfirmasi", imunisasiH.KonfirmasiRiwayat)
+	bidan.PUT("/imunisasi/riwayat/:id/kipi", imunisasiH.TindakLanjutKipi)
+	bidan.POST("/imunisasi/anak/:anak_id/konfirmasi-selesai", imunisasiH.SelesaiKonfirmasi)
 	// riwayat imunisasi sebelum posyandu (kunjungan pertama) & imunisasi di luar program
-	bidan.POST("/vaksin/anak/:anak_id/riwayat-awal", imunisasiH.CatatRiwayatAwal)
-	bidan.DELETE("/vaksin/mandiri/:id", imunisasiH.HapusImunisasiMandiri)
+	bidan.POST("/imunisasi/anak/:anak_id/riwayat-awal", imunisasiH.CatatRiwayatAwal)
+	bidan.DELETE("/imunisasi/mandiri/:id", imunisasiH.HapusImunisasiMandiri)
 	// KPSP (skrining perkembangan): ambil 10 pertanyaan sesuai umur anak.
 	// Pengisiannya ikut tersimpan lewat PUT /bidan/pendaftaran/:id/catatan.
 	bidan.GET("/kpsp/lembar", kpspH.Lembar)

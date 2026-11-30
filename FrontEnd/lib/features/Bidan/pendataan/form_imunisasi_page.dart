@@ -495,7 +495,7 @@ class _FormRiwayatImunisasiAwalState extends State<_FormRiwayatImunisasiAwal> {
           return;
         }
         items.add({
-          'jenis_vaksin_id': e.key.split('|').first,
+          'jenis_imunisasi_id': e.key.split('|').first,
           'dosis_ke': int.tryParse(e.key.split('|').last) ?? 1,
           'tanggal_pemberian': tanggalApiImunisasi(d.tanggal!),
           'tempat': d.tempat.text.trim(),
@@ -518,7 +518,7 @@ class _FormRiwayatImunisasiAwalState extends State<_FormRiwayatImunisasiAwal> {
           return;
         }
         mandiri.add({
-          'nama_vaksin': nama,
+          'nama_imunisasi': nama,
           'dosis_ke': v.dosis,
           'tanggal_pemberian': tanggalApiImunisasi(v.tanggal!),
           'tempat': v.tempat.text.trim(),

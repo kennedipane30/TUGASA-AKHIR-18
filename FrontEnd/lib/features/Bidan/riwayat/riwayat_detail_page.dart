@@ -200,7 +200,7 @@ class _HasilAnakPageState extends State<_HasilAnakPage> {
       final peta = <String, String>{};
 
       try {
-        final v = await _get('/vaksin');
+        final v = await _get('/imunisasi');
         if (v is List) {
           for (final e in v) {
             if (e is Map) {
@@ -475,7 +475,7 @@ class _HasilAnakPageState extends State<_HasilAnakPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${_namaImunisasi[_teks(v['jenis_vaksin_id'])] ?? 'Imunisasi'} · Dosis ${_teks(v['dosis_ke'])}',
+                        '${_namaImunisasi[_teks(v['jenis_imunisasi_id'])] ?? 'Imunisasi'} · Dosis ${_teks(v['dosis_ke'])}',
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 17,

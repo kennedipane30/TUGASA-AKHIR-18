@@ -38,6 +38,12 @@ mixin _FormKpsp<T extends StatefulWidget> on _FormPemeriksaan<T> {
     // Di luar jangkauan KPSP (umur < 3 atau > 72 bulan): kartu disembunyikan.
     if (lembar != null && !lembar.berlaku) return const SizedBox.shrink();
 
+    // Bayi < 3 bulan (termasuk usia 0 bulan) atau anak > 72 bulan: lembar tidak
+    // diminta ke server sama sekali, jadi kartu juga disembunyikan (bukan error).
+    if (!_kpspMemuat && (_kpspUsiaAnak < 3 || _kpspUsiaAnak > 72)) {
+      return const SizedBox.shrink();
+    }
+
     if (_kpspMemuat) {
       return kartuBidan(
         judul: 'KPSP (Skrining Perkembangan)',

@@ -16,8 +16,12 @@ func (r *PelayananRepository) GetPemeriksaan(pendaftaranID uuid.UUID) (*models.P
 	return &p, err
 }
 
-func (r *PelayananRepository) CreatePemeriksaan(p *models.PemeriksaanBidan) error { return r.db.Create(p).Error }
-func (r *PelayananRepository) SavePemeriksaan(p *models.PemeriksaanBidan) error   { return r.db.Save(p).Error }
+func (r *PelayananRepository) CreatePemeriksaan(p *models.PemeriksaanBidan) error {
+	return r.db.Create(p).Error
+}
+func (r *PelayananRepository) SavePemeriksaan(p *models.PemeriksaanBidan) error {
+	return r.db.Save(p).Error
+}
 
 func (r *PelayananRepository) ListPemeriksaan(pendaftaranIDs []uuid.UUID) ([]models.PemeriksaanBidan, error) {
 	list := []models.PemeriksaanBidan{}
@@ -39,7 +43,7 @@ func (r *PelayananRepository) ListJenisImunisasi() ([]models.JenisImunisasi, err
 func (r *PelayananRepository) ImunisasiSudahAda(anakID, jenisID uuid.UUID, dosis int16, kecualiPendaftaran uuid.UUID) bool {
 	var n int64
 	r.db.Model(&models.ImunisasiAnak{}).
-		Where("anak_id = ? AND jenis_vaksin_id = ? AND dosis_ke = ?", anakID, jenisID, dosis).
+		Where("anak_id = ? AND jenis_imunisasi_id = ? AND dosis_ke = ?", anakID, jenisID, dosis).
 		Where("pendaftaran_id IS NULL OR pendaftaran_id <> ?", kecualiPendaftaran).
 		Count(&n)
 	return n > 0

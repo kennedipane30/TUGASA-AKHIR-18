@@ -22,7 +22,7 @@ const (
 // setiap dosis imunisasi. Berlaku sama untuk semua anak.
 //
 // Tabel  : jadwal_imunisasi
-// Kunci  : (jenis_vaksin_id, dosis_ke) unik, satu baris per dosis.
+// Kunci  : (jenis_imunisasi_id, dosis_ke) unik, satu baris per dosis.
 // Sumber : diisi otomatis saat server mulai (service.ImunisasiService.SiapkanMaster).
 //
 // Jadwal imunisasi per anak TIDAK disimpan di database. Jadwal dan status setiap
@@ -38,7 +38,7 @@ type JadwalImunisasi struct {
 	ID uuid.UUID `gorm:"type:char(36);primaryKey;column:id" json:"id"`
 
 	// JenisImunisasiID: imunisasi yang dijadwalkan (FK ke jenis_imunisasi).
-	JenisImunisasiID uuid.UUID `gorm:"column:jenis_vaksin_id;type:char(36);not null;uniqueIndex:ux_jadwal_imunisasi_komposit" json:"jenis_vaksin_id"`
+	JenisImunisasiID uuid.UUID `gorm:"column:jenis_imunisasi_id;type:char(36);not null;uniqueIndex:ux_jadwal_imunisasi_komposit" json:"jenis_imunisasi_id"`
 
 	// DosisKe: urutan dosis (1, 2, 3, ...).
 	DosisKe int16 `gorm:"column:dosis_ke;not null;uniqueIndex:ux_jadwal_imunisasi_komposit" json:"dosis_ke"`
@@ -64,7 +64,7 @@ type JadwalImunisasi struct {
 	Keterangan string `gorm:"column:keterangan;type:text" json:"keterangan"`
 
 	// JenisImunisasi: relasi ke master jenis imunisasi.
-	JenisImunisasi *JenisImunisasi `gorm:"foreignKey:JenisImunisasiID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"jenis_vaksin,omitempty"`
+	JenisImunisasi *JenisImunisasi `gorm:"foreignKey:JenisImunisasiID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"jenis_imunisasi,omitempty"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `gorm:"index" json:"updated_at"`

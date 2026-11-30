@@ -74,7 +74,7 @@ class _EditPemeriksaanState extends State<EditPemeriksaanPage>
       }
 
       // Riwayat imunisasi sebelum posyandu.
-      final status = detail['status_riwayat_vaksin']?.toString() ?? '';
+      final status = detail['status_riwayat_imunisasi']?.toString() ?? '';
       final luar = <RiwayatImunisasi>[];
       final rl = detail['riwayat_luar'];
       if (rl is List) {
@@ -93,8 +93,8 @@ class _EditPemeriksaanState extends State<EditPemeriksaanPage>
       final imun = detail['imunisasi'];
       if (imun is List) {
         for (final e in imun) {
-          if (e is Map && e['jenis_vaksin_id'] != null) {
-            final k = '${e['jenis_vaksin_id']}|${e['dosis_ke']}';
+          if (e is Map && e['jenis_imunisasi_id'] != null) {
+            final k = '${e['jenis_imunisasi_id']}|${e['dosis_ke']}';
             _imunisasiDipilih[k] = _PilihImunisasi();
             _imunisasiSesiIni.add(k);
           }

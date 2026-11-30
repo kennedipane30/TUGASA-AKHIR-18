@@ -25,14 +25,13 @@ import (
 //
 // Perakitan dan validasi KPSP-nya sendiri ada di pelayanan_kpsp.go.
 
-
 type ImunisasiInput struct {
-	JenisImunisasiID string `json:"jenis_vaksin_id" binding:"required"`
-	DosisKe       int16  `json:"dosis_ke" binding:"required"`
-	KondisiAnak   string `json:"kondisi_anak"` // sehat | demam_ringan (sakit = imunisasi ditunda)
-	NomorBatch    string `json:"nomor_batch"`  // opsional
-	ReaksiKipi    string `json:"reaksi_kipi"`  // opsional, reaksi setelah imunisasi
-	Catatan       string `json:"catatan"`
+	JenisImunisasiID string `json:"jenis_imunisasi_id" binding:"required"`
+	DosisKe          int16  `json:"dosis_ke" binding:"required"`
+	KondisiAnak      string `json:"kondisi_anak"` // sehat | demam_ringan (sakit = imunisasi ditunda)
+	NomorBatch       string `json:"nomor_batch"`  // opsional
+	ReaksiKipi       string `json:"reaksi_kipi"`  // opsional, reaksi setelah imunisasi
+	Catatan          string `json:"catatan"`
 }
 
 // SuplemenInput: suplemen diinput manual oleh bidan (nama, dosis, jumlah, satuan).
@@ -61,19 +60,19 @@ func keteranganSuplemenAturan(dosis string, jumlah int16, satuan, aturan string)
 // TanggalKunjunganUlang tidak lagi diisi dari aplikasi (kolom tetap ada untuk data lama).
 // Keluhan anak diambil dari pendataan kader (pengukuran.keluhan).
 type CatatanBidanInput struct {
-	Demam                 bool            `json:"demam"`
-	Diare                 bool            `json:"diare"`
-	Batuk                 bool            `json:"batuk"`
-	PenyakitPenyerta      string          `json:"penyakit_penyerta"`
-	Keluhan               string          `json:"keluhan"`
-	CatatanEvaluasi       string          `json:"catatan_evaluasi"`
-	SaranGizi             string          `json:"saran_gizi"`
-	SaranPolaAsuh         string          `json:"saran_pola_asuh"`
-	TanggalKunjunganUlang string          `json:"tanggal_kunjungan_ulang"` // YYYY-MM-DD
-	Imunisasi                []ImunisasiInput   `json:"vaksin"`
-	Suplemen              []SuplemenInput `json:"suplemen"`
-	Kpsp                  *KpspInput      `json:"kpsp"`
-	FotoBukti             string          `json:"foto_bukti"` // nama file dari POST /vaksin/bukti
+	Demam                 bool             `json:"demam"`
+	Diare                 bool             `json:"diare"`
+	Batuk                 bool             `json:"batuk"`
+	PenyakitPenyerta      string           `json:"penyakit_penyerta"`
+	Keluhan               string           `json:"keluhan"`
+	CatatanEvaluasi       string           `json:"catatan_evaluasi"`
+	SaranGizi             string           `json:"saran_gizi"`
+	SaranPolaAsuh         string           `json:"saran_pola_asuh"`
+	TanggalKunjunganUlang string           `json:"tanggal_kunjungan_ulang"` // YYYY-MM-DD
+	Imunisasi             []ImunisasiInput `json:"imunisasi"`
+	Suplemen              []SuplemenInput  `json:"suplemen"`
+	Kpsp                  *KpspInput       `json:"kpsp"`
+	FotoBukti             string           `json:"foto_bukti"` // nama file dari POST /imunisasi/bukti
 }
 
 type BidanItem struct {
@@ -105,12 +104,12 @@ type DetailBidan struct {
 	Imunisasi        []models.ImunisasiAnak   `json:"imunisasi"`
 	Suplemen         []models.SuplemenAnak    `json:"suplemen"`
 	RiwayatImunisasi []models.ImunisasiAnak   `json:"riwayat_imunisasi"`
-	Kpsp             *models.HasilKpsp        `json:"kpsp"` // skrining perkembangan kunjungan ini
+	Kpsp             *models.HasilKpsp        `json:"kpsp"`    // skrining perkembangan kunjungan ini
 	Rencana          *RencanaAnak             `json:"rencana"` // rencana imunisasi & suplemen kunjungan ini
 
 	// Riwayat imunisasi sebelum posyandu: harus dikonfirmasi bidan sebelum imunisasi diberikan.
-	StatusRiwayatImunisasi string              `json:"status_riwayat_vaksin"`
-	RiwayatLuar         []RiwayatImunisasiResp `json:"riwayat_luar"`
+	StatusRiwayatImunisasi string                 `json:"status_riwayat_imunisasi"`
+	RiwayatLuar            []RiwayatImunisasiResp `json:"riwayat_luar"`
 
 	// JadwalSelesai: waktu jadwal posyandu sudah lewat. Catatan bidan yang sudah
 	// tersimpan tidak dapat diubah lagi (hanya dapat dilihat).
@@ -298,7 +297,7 @@ func (s *PelayananService) SimpanCatatan(bidanID uint, pos string, pendaftaranID
 		return nil, err
 	}
 
-	// foto bukti pemeriksaan (opsional): nama file hasil unggah POST /vaksin/bukti
+	// foto bukti pemeriksaan (opsional): nama file hasil unggah POST /imunisasi/bukti
 	foto, err := cekNamaBukti(in.FotoBukti)
 	if err != nil {
 		return nil, err
@@ -349,7 +348,7 @@ func (s *PelayananService) SimpanCatatan(bidanID uint, pos string, pendaftaranID
 	for _, v := range in.Imunisasi {
 		id, err := uuid.Parse(strings.TrimSpace(v.JenisImunisasiID))
 		if err != nil {
-			return nil, validasi("jenis_vaksin_id tidak valid")
+			return nil, validasi("jenis_imunisasi_id tidak valid")
 		}
 		jv, ok := petaImunisasi[id]
 		if !ok {
@@ -385,7 +384,7 @@ func (s *PelayananService) SimpanCatatan(bidanID uint, pos string, pendaftaranID
 		items = append(items, ItemImunisasi{JenisImunisasiID: id, DosisKe: v.DosisKe})
 		m := models.ImunisasiAnak{
 			AnakID:           p.AnakID,
-			JenisImunisasiID:    id,
+			JenisImunisasiID: id,
 			DosisKe:          v.DosisKe,
 			TanggalPemberian: tanggal,
 			Tempat:           tempatPos,

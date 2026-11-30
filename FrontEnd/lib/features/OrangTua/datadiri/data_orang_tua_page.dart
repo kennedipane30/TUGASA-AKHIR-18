@@ -279,9 +279,9 @@ class DataAnak {
         jk: j['jenis_kelamin']?.toString() ?? '',
         beratLahir: angka(j['berat_lahir_kg']),
         panjangLahir: angka(j['panjang_lahir_cm']),
-        statusRiwayatImunisasi: (j['status_riwayat_vaksin']?.toString() ?? '').isEmpty
+        statusRiwayatImunisasi: (j['status_riwayat_imunisasi']?.toString() ?? '').isEmpty
             ? 'belum_ditanya'
-            : j['status_riwayat_vaksin'].toString(),
+            : j['status_riwayat_imunisasi'].toString(),
         status: j['status']?.toString() ?? 'aktif',
         tglArsip: dariApi(j['tanggal_arsip']),
         alasanArsip: j['alasan_arsip']?.toString() ?? '',

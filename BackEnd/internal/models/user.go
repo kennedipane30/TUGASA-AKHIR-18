@@ -15,6 +15,7 @@ const (
 //
 // Semua role masuk dengan No. HP (format +62, mis. +6281234567890) + PIN 6 digit.
 // PIN tidak pernah disimpan apa adanya; yang disimpan hanya hash bcrypt di kolom pin_hash.
+// Tabel : users
 type User struct {
 	ID           uint    `gorm:"primaryKey" json:"id"`
 	Nama         string  `gorm:"size:100;not null" json:"nama"`
@@ -37,3 +38,5 @@ type User struct {
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
 }
+
+func (User) TableName() string { return "users" }

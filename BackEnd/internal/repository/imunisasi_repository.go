@@ -47,7 +47,7 @@ func (r *ImunisasiRepository) SimpanJenis(j *models.JenisImunisasi) error {
 // SimpanJadwal: buat atau perbarui jadwal berdasarkan (jenis imunisasi, dosis).
 func (r *ImunisasiRepository) SimpanJadwal(j *models.JadwalImunisasi) error {
 	var lama models.JadwalImunisasi
-	err := r.db.Where("jenis_vaksin_id = ? AND dosis_ke = ?", j.JenisImunisasiID, j.DosisKe).First(&lama).Error
+	err := r.db.Where("jenis_imunisasi_id = ? AND dosis_ke = ?", j.JenisImunisasiID, j.DosisKe).First(&lama).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return r.db.Create(j).Error
 	}
@@ -67,7 +67,7 @@ func (r *ImunisasiRepository) SimpanJadwal(j *models.JadwalImunisasi) error {
 
 // HapusJadwalLebih: hapus jadwal dosis di atas jumlah dosis yang berlaku.
 func (r *ImunisasiRepository) HapusJadwalLebih(jenisID uuid.UUID, maksDosis int16) error {
-	return r.db.Where("jenis_vaksin_id = ? AND dosis_ke > ?", jenisID, maksDosis).
+	return r.db.Where("jenis_imunisasi_id = ? AND dosis_ke > ?", jenisID, maksDosis).
 		Delete(&models.JadwalImunisasi{}).Error
 }
 
@@ -95,7 +95,7 @@ func (r *ImunisasiRepository) ListJenisSemua() ([]models.JenisImunisasi, error) 
 func (r *ImunisasiRepository) ListJadwalMaster() ([]models.JadwalImunisasi, error) {
 	list := []models.JadwalImunisasi{}
 	err := r.db.Preload("JenisImunisasi").
-		Joins("JOIN jenis_vaksin jv ON jv.id = jadwal_imunisasi.jenis_vaksin_id").
+		Joins("JOIN jenis_imunisasi jv ON jv.id = jadwal_imunisasi.jenis_imunisasi_id").
 		Where("jv.is_active = ?", true).
 		Order("jadwal_imunisasi.usia_ideal_bulan ASC, jv.urutan ASC, jadwal_imunisasi.dosis_ke ASC").
 		Find(&list).Error
@@ -137,7 +137,9 @@ func (r *ImunisasiRepository) AnakAktifPosyandu(pos string) ([]models.Anak, erro
 
 // ---------------------------------------------------------------- riwayat imunisasi
 
-func (r *ImunisasiRepository) CreateRiwayat(m *models.ImunisasiAnak) error { return r.db.Create(m).Error }
+func (r *ImunisasiRepository) CreateRiwayat(m *models.ImunisasiAnak) error {
+	return r.db.Create(m).Error
+}
 
 func (r *ImunisasiRepository) GetRiwayat(id uuid.UUID) (*models.ImunisasiAnak, error) {
 	var m models.ImunisasiAnak
@@ -174,7 +176,7 @@ func (r *ImunisasiRepository) ListRiwayatBanyakAnak(anakIDs []uuid.UUID) ([]mode
 func (r *ImunisasiRepository) RiwayatAda(anakID, jenisImunisasiID uuid.UUID, dosisKe int16, kecualiPendaftaran *uuid.UUID) bool {
 	var n int64
 	q := r.db.Model(&models.ImunisasiAnak{}).
-		Where("anak_id = ? AND jenis_vaksin_id = ? AND dosis_ke = ?", anakID, jenisImunisasiID, dosisKe)
+		Where("anak_id = ? AND jenis_imunisasi_id = ? AND dosis_ke = ?", anakID, jenisImunisasiID, dosisKe)
 	if kecualiPendaftaran != nil {
 		q = q.Where("pendaftaran_id IS NULL OR pendaftaran_id <> ?", *kecualiPendaftaran)
 	}
@@ -197,7 +199,7 @@ func (r *ImunisasiRepository) ListSuplemenAnak(anakID uuid.UUID) ([]models.Suple
 // SimpanStatusRiwayat: status riwayat imunisasi anak (lihat models.RiwayatImunisasi*).
 func (r *ImunisasiRepository) SimpanStatusRiwayat(anakID uuid.UUID, status string, oleh *uint, pada *time.Time) error {
 	return r.db.Model(&models.Anak{}).Where("id = ?", anakID).Updates(map[string]any{
-		"status_riwayat_vaksin":     status,
+		"status_riwayat_imunisasi":  status,
 		"riwayat_dikonfirmasi_oleh": oleh,
 		"riwayat_dikonfirmasi_pada": pada,
 	}).Error

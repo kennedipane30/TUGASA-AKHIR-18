@@ -28,7 +28,7 @@ var ErrImunisasiMandiriTidakAda = errors.New("catatan imunisasi mandiri tidak di
 
 // ImunisasiMandiriInput: imunisasi di luar daftar program.
 type ImunisasiMandiriInput struct {
-	NamaImunisasi       string `json:"nama_vaksin"`
+	NamaImunisasi    string `json:"nama_imunisasi"`
 	DosisKe          int16  `json:"dosis_ke"`
 	TanggalPemberian string `json:"tanggal_pemberian"` // YYYY-MM-DD
 	Tempat           string `json:"tempat"`
@@ -37,15 +37,15 @@ type ImunisasiMandiriInput struct {
 
 // RiwayatAwalBidanInput: isian bidan untuk riwayat imunisasi sebelum posyandu.
 type RiwayatAwalBidanInput struct {
-	Status  string               `json:"status" binding:"required"` // sudah | belum_pernah
-	Items   []RiwayatAwalItem    `json:"items"`                     // imunisasi program yang dicentang
+	Status  string                  `json:"status" binding:"required"` // sudah | belum_pernah
+	Items   []RiwayatAwalItem       `json:"items"`                     // imunisasi program yang dicentang
 	Mandiri []ImunisasiMandiriInput `json:"mandiri"`                   // imunisasi di luar program
 }
 
 // ImunisasiMandiriResp: tampilan imunisasi mandiri pada kartu imunisasi.
 type ImunisasiMandiriResp struct {
 	ID               uuid.UUID `json:"id"`
-	NamaImunisasi       string    `json:"nama_vaksin"`
+	NamaImunisasi    string    `json:"nama_imunisasi"`
 	DosisKe          int16     `json:"dosis_ke"`
 	TanggalPemberian string    `json:"tanggal_pemberian"`
 	UsiaTeks         string    `json:"usia_teks"`

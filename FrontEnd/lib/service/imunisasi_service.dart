@@ -186,7 +186,7 @@ class JadwalImunisasi {
 
   factory JadwalImunisasi.fromJson(Map<String, dynamic> j) => JadwalImunisasi(
         id: _s(j['id']),
-        jenis: JenisImunisasiInfo.fromJson(_m(j['jenis_vaksin'])),
+        jenis: JenisImunisasiInfo.fromJson(_m(j['jenis_imunisasi'])),
         dosisKe: _i(j['dosis_ke']),
         jumlahDosis: _i(j['jumlah_dosis']),
         kelompok: _s(j['kelompok']),
@@ -251,7 +251,7 @@ class RiwayatImunisasi {
 
   factory RiwayatImunisasi.fromJson(Map<String, dynamic> j) => RiwayatImunisasi(
         id: _s(j['id']),
-        jenis: JenisImunisasiInfo.fromJson(_m(j['jenis_vaksin'])),
+        jenis: JenisImunisasiInfo.fromJson(_m(j['jenis_imunisasi'])),
         dosisKe: _i(j['dosis_ke']),
         tanggal: _tgl(j['tanggal_pemberian']),
         usiaBulan: _i(j['usia_bulan']),
@@ -473,9 +473,9 @@ class AnakImunisasiInfo {
         tanggalLahir: _tgl(j['tanggal_lahir']),
         usiaBulan: _i(j['usia_bulan']),
         usiaTeks: _s(j['usia_teks']),
-        statusRiwayatImunisasi: _s(j['status_riwayat_vaksin']).isEmpty
+        statusRiwayatImunisasi: _s(j['status_riwayat_imunisasi']).isEmpty
             ? StatusRiwayatImunisasi.belumDitanya
-            : _s(j['status_riwayat_vaksin']),
+            : _s(j['status_riwayat_imunisasi']),
         menungguKonfirmasi: _i(j['menunggu_konfirmasi']),
       );
 
@@ -508,7 +508,7 @@ class ImunisasiMandiri {
 
   factory ImunisasiMandiri.fromJson(Map<String, dynamic> j) => ImunisasiMandiri(
         id: _s(j['id']),
-        namaImunisasi: _s(j['nama_vaksin']),
+        namaImunisasi: _s(j['nama_imunisasi']),
         dosisKe: _i(j['dosis_ke']),
         tanggal: _tgl(j['tanggal_pemberian']),
         usiaTeks: _s(j['usia_teks']),
@@ -540,7 +540,7 @@ class KartuImunisasi {
         jadwal: _l(j['jadwal']).map(JadwalImunisasiAnak.fromJson).toList(),
         riwayat: _l(j['riwayat']).map(RiwayatImunisasi.fromJson).toList(),
         suplemen: _l(j['suplemen']).map(SuplemenRiwayat.fromJson).toList(),
-        imunisasiMandiri: _l(j['vaksin_mandiri']).map(ImunisasiMandiri.fromJson).toList(),
+        imunisasiMandiri: _l(j['imunisasi_mandiri']).map(ImunisasiMandiri.fromJson).toList(),
       );
 
   /// Dosis yang boleh diberikan hari ini.
@@ -561,7 +561,7 @@ class StatistikJenisImunisasi {
   });
 
   factory StatistikJenisImunisasi.fromJson(Map<String, dynamic> j) => StatistikJenisImunisasi(
-        jenis: JenisImunisasiInfo.fromJson(_m(j['jenis_vaksin'])),
+        jenis: JenisImunisasiInfo.fromJson(_m(j['jenis_imunisasi'])),
         jumlahDosis: _i(j['jumlah_dosis']),
         jumlahAnak: _i(j['jumlah_anak']),
         dosisPerAnak: _i(j['dosis_per_anak']),
@@ -595,7 +595,7 @@ class StatistikImunisasi {
         posyandu: _s(j['posyandu']),
         jumlahAnak: _i(j['jumlah_anak']),
         totalDiberikan: _i(j['total_diberikan']),
-        totalAnakDiimunisasi: _i(j['total_anak_divaksin']),
+        totalAnakDiimunisasi: _i(j['total_anak_diimunisasi']),
         anakJatuhTempo: _i(j['anak_jatuh_tempo']),
         anakTerlambat: _i(j['anak_terlambat']),
         anakDasarLengkap: _i(j['anak_dasar_lengkap']),
@@ -660,7 +660,7 @@ class ImunisasiService {
   /// Jadwal imunisasi rutin (master, sama untuk semua anak).
   Future<List<JadwalImunisasi>> jadwalMaster() async {
     try {
-      final res = await ApiClient.dio.get('/vaksin/jadwal');
+      final res = await ApiClient.dio.get('/imunisasi/jadwal');
       return _l(_data(res.data)).map(JadwalImunisasi.fromJson).toList();
     } on DioException catch (e) {
       throw Exception(_pesanError(e));
@@ -670,7 +670,7 @@ class ImunisasiService {
   /// Kartu imunisasi anak: jadwal dengan status, riwayat imunisasi, dan suplemen.
   Future<KartuImunisasi> kartuAnak(String anakId) async {
     try {
-      final res = await ApiClient.dio.get('/vaksin/anak/$anakId');
+      final res = await ApiClient.dio.get('/imunisasi/anak/$anakId');
       return KartuImunisasi.fromJson(_m(_data(res.data)));
     } on DioException catch (e) {
       throw Exception(_pesanError(e));
@@ -684,7 +684,7 @@ class ImunisasiService {
     try {
       final nama = path.split(RegExp(r'[\\/]')).last;
       final form = FormData.fromMap({'file': await MultipartFile.fromFile(path, filename: nama)});
-      final res = await ApiClient.dio.post('/vaksin/bukti', data: form);
+      final res = await ApiClient.dio.post('/imunisasi/bukti', data: form);
       return _s(_m(_data(res.data))['nama']);
     } on DioException catch (e) {
       throw Exception(_pesanError(e));
@@ -695,7 +695,7 @@ class ImunisasiService {
   Future<List<int>> ambilBukti(String nama) async {
     try {
       final res = await ApiClient.dio.get<List<int>>(
-        '/vaksin/bukti/$nama',
+        '/imunisasi/bukti/$nama',
         options: Options(responseType: ResponseType.bytes),
       );
       return res.data ?? <int>[];
@@ -709,7 +709,7 @@ class ImunisasiService {
   /// Orang tua melaporkan reaksi anak setelah imunisasi (diteruskan ke bidan).
   Future<void> laporKipi(String riwayatId, String reaksi) async {
     try {
-      await ApiClient.dio.post('/vaksin/riwayat/$riwayatId/kipi', data: {'reaksi': reaksi});
+      await ApiClient.dio.post('/imunisasi/riwayat/$riwayatId/kipi', data: {'reaksi': reaksi});
     } on DioException catch (e) {
       throw Exception(_pesanError(e));
     }
@@ -731,9 +731,9 @@ class ImunisasiService {
     String catatan = '',
   }) async {
     try {
-      await ApiClient.dio.post('/bidan/vaksin/riwayat', data: {
+      await ApiClient.dio.post('/bidan/imunisasi/riwayat', data: {
         'anak_id': anakId,
-        'jenis_vaksin_id': jenisImunisasiId,
+        'jenis_imunisasi_id': jenisImunisasiId,
         'dosis_ke': dosisKe,
         'tanggal_pemberian': _tglApi(tanggal),
         'tempat': tempat,
@@ -756,7 +756,7 @@ class ImunisasiService {
     String nomorBatch = '',
   }) async {
     try {
-      await ApiClient.dio.put('/bidan/vaksin/riwayat/$riwayatId/konfirmasi', data: {
+      await ApiClient.dio.put('/bidan/imunisasi/riwayat/$riwayatId/konfirmasi', data: {
         'tanggal_pemberian': tanggal == null ? '' : _tglApi(tanggal),
         'tempat': tempat,
         'nomor_batch': nomorBatch,
@@ -768,7 +768,7 @@ class ImunisasiService {
 
   /// Bidan mencatat riwayat imunisasi anak sebelum posyandu (kunjungan pertama).
   /// [status]: 'sudah' | 'belum_pernah'.
-  /// [items]: imunisasi program yang dicentang {jenis_vaksin_id, dosis_ke, tanggal_pemberian, tempat, foto_bukti}.
+  /// [items]: imunisasi program yang dicentang {jenis_imunisasi_id, dosis_ke, tanggal_pemberian, tempat, foto_bukti}.
   /// [mandiri]: imunisasi di luar program {nama_imunisasi, dosis_ke, tanggal_pemberian, tempat, foto_bukti}.
   Future<KartuImunisasi> catatRiwayatAwal({
     required String anakId,
@@ -777,7 +777,7 @@ class ImunisasiService {
     List<Map<String, dynamic>> mandiri = const [],
   }) async {
     try {
-      final res = await ApiClient.dio.post('/bidan/vaksin/anak/$anakId/riwayat-awal', data: {
+      final res = await ApiClient.dio.post('/bidan/imunisasi/anak/$anakId/riwayat-awal', data: {
         'status': status,
         'items': items,
         'mandiri': mandiri,
@@ -791,7 +791,7 @@ class ImunisasiService {
   /// Hapus catatan imunisasi di luar program yang salah (bidan).
   Future<void> hapusImunisasiMandiri(String id) async {
     try {
-      await ApiClient.dio.delete('/bidan/vaksin/mandiri/$id');
+      await ApiClient.dio.delete('/bidan/imunisasi/mandiri/$id');
     } on DioException catch (e) {
       throw Exception(_pesanError(e));
     }
@@ -800,7 +800,7 @@ class ImunisasiService {
   /// Riwayat imunisasi anak sudah benar; imunisasi di posyandu dapat diberikan.
   Future<void> selesaiKonfirmasi(String anakId) async {
     try {
-      await ApiClient.dio.post('/bidan/vaksin/anak/$anakId/konfirmasi-selesai');
+      await ApiClient.dio.post('/bidan/imunisasi/anak/$anakId/konfirmasi-selesai');
     } on DioException catch (e) {
       throw Exception(_pesanError(e));
     }
@@ -809,7 +809,7 @@ class ImunisasiService {
   /// Bidan mencatat tindak lanjut reaksi setelah imunisasi.
   Future<void> tindakLanjutKipi(String riwayatId, {String reaksi = '', required String tindakLanjut}) async {
     try {
-      await ApiClient.dio.put('/bidan/vaksin/riwayat/$riwayatId/kipi', data: {
+      await ApiClient.dio.put('/bidan/imunisasi/riwayat/$riwayatId/kipi', data: {
         'reaksi': reaksi,
         'tindak_lanjut': tindakLanjut,
       });
@@ -820,7 +820,7 @@ class ImunisasiService {
 
   Future<void> hapusRiwayat(String id) async {
     try {
-      await ApiClient.dio.delete('/bidan/vaksin/riwayat/$id');
+      await ApiClient.dio.delete('/bidan/imunisasi/riwayat/$id');
     } on DioException catch (e) {
       throw Exception(_pesanError(e));
     }
@@ -830,7 +830,7 @@ class ImunisasiService {
 
   Future<StatistikImunisasi> statistik() async {
     try {
-      final res = await ApiClient.dio.get('/sekretaris/vaksin/statistik');
+      final res = await ApiClient.dio.get('/sekretaris/imunisasi/statistik');
       return StatistikImunisasi.fromJson(_m(_data(res.data)));
     } on DioException catch (e) {
       throw Exception(_pesanError(e));

@@ -212,25 +212,25 @@ type JenisImunisasiResp struct {
 }
 
 type JadwalMasterResp struct {
-	ID               uuid.UUID       `json:"id"`
-	JenisImunisasi      JenisImunisasiResp `json:"jenis_vaksin"`
-	DosisKe          int16           `json:"dosis_ke"`
-	JumlahDosis      int16           `json:"jumlah_dosis"`
-	Kelompok         string          `json:"kelompok"`
-	UsiaMinBulan     int16           `json:"usia_min_bulan"`
-	UsiaIdealBulan   int16           `json:"usia_ideal_bulan"`
-	UsiaMaksBulan    *int16          `json:"usia_maks_bulan"`
-	JarakMinimalHari *int16          `json:"jarak_minimal_hari"`
-	Keterangan       string          `json:"keterangan"`
-	LabelUsia        string          `json:"label_usia"`
+	ID               uuid.UUID          `json:"id"`
+	JenisImunisasi   JenisImunisasiResp `json:"jenis_imunisasi"`
+	DosisKe          int16              `json:"dosis_ke"`
+	JumlahDosis      int16              `json:"jumlah_dosis"`
+	Kelompok         string             `json:"kelompok"`
+	UsiaMinBulan     int16              `json:"usia_min_bulan"`
+	UsiaIdealBulan   int16              `json:"usia_ideal_bulan"`
+	UsiaMaksBulan    *int16             `json:"usia_maks_bulan"`
+	JarakMinimalHari *int16             `json:"jarak_minimal_hari"`
+	Keterangan       string             `json:"keterangan"`
+	LabelUsia        string             `json:"label_usia"`
 }
 
 type JadwalAnakItem struct {
 	JadwalMasterResp
-	TanggalJadwal string             `json:"tanggal_jadwal"` // tanggal ideal menurut usia
-	Status        string             `json:"status"`
-	LabelStatus   string             `json:"label_status"`
-	Opsional      bool               `json:"opsional"`
+	TanggalJadwal string                `json:"tanggal_jadwal"` // tanggal ideal menurut usia
+	Status        string                `json:"status"`
+	LabelStatus   string                `json:"label_status"`
+	Opsional      bool                  `json:"opsional"`
 	Riwayat       *RiwayatImunisasiResp `json:"riwayat"`
 
 	// Jadwal posyandu tempat dosis ini akan diberikan.
@@ -243,18 +243,18 @@ type JadwalAnakItem struct {
 }
 
 type RiwayatImunisasiResp struct {
-	ID               uuid.UUID       `json:"id"`
-	JenisImunisasi      JenisImunisasiResp `json:"jenis_vaksin"`
-	DosisKe          int16           `json:"dosis_ke"`
-	TanggalPemberian string          `json:"tanggal_pemberian"`
-	UsiaBulan        int             `json:"usia_bulan"`
-	UsiaTeks         string          `json:"usia_teks"`
-	Tempat           string          `json:"tempat"`
-	KondisiAnak      string          `json:"kondisi_anak"`
-	Catatan          string          `json:"catatan"`
-	DiberikanOleh    uint            `json:"diberikan_oleh"`
-	NamaPemberi      string          `json:"nama_pemberi"`
-	DariPosyandu     bool            `json:"dari_posyandu"`
+	ID               uuid.UUID          `json:"id"`
+	JenisImunisasi   JenisImunisasiResp `json:"jenis_imunisasi"`
+	DosisKe          int16              `json:"dosis_ke"`
+	TanggalPemberian string             `json:"tanggal_pemberian"`
+	UsiaBulan        int                `json:"usia_bulan"`
+	UsiaTeks         string             `json:"usia_teks"`
+	Tempat           string             `json:"tempat"`
+	KondisiAnak      string             `json:"kondisi_anak"`
+	Catatan          string             `json:"catatan"`
+	DiberikanOleh    uint               `json:"diberikan_oleh"`
+	NamaPemberi      string             `json:"nama_pemberi"`
+	DariPosyandu     bool               `json:"dari_posyandu"`
 
 	Sumber             string `json:"sumber"`            // posyandu | luar | laporan_ortu
 	StatusKonfirmasi   string `json:"status_konfirmasi"` // dikonfirmasi | menunggu
@@ -291,25 +291,25 @@ type RingkasanImunisasi struct {
 }
 
 type AnakImunisasiInfo struct {
-	ID                  uuid.UUID `json:"id"`
-	Nama                string    `json:"nama"`
-	JenisKelamin        string    `json:"jenis_kelamin"`
-	TanggalLahir        string    `json:"tanggal_lahir"`
-	UsiaBulan           int       `json:"usia_bulan"`
-	UsiaTeks            string    `json:"usia_teks"`
-	StatusRiwayatImunisasi string    `json:"status_riwayat_vaksin"`
-	MenungguKonfirmasi  int64     `json:"menunggu_konfirmasi"`
+	ID                     uuid.UUID `json:"id"`
+	Nama                   string    `json:"nama"`
+	JenisKelamin           string    `json:"jenis_kelamin"`
+	TanggalLahir           string    `json:"tanggal_lahir"`
+	UsiaBulan              int       `json:"usia_bulan"`
+	UsiaTeks               string    `json:"usia_teks"`
+	StatusRiwayatImunisasi string    `json:"status_riwayat_imunisasi"`
+	MenungguKonfirmasi     int64     `json:"menunggu_konfirmasi"`
 }
 
 type KartuImunisasiResp struct {
 	Anak      AnakImunisasiInfo      `json:"anak"`
 	Ringkasan RingkasanImunisasi     `json:"ringkasan"`
-	Jadwal    []JadwalAnakItem    `json:"jadwal"`
+	Jadwal    []JadwalAnakItem       `json:"jadwal"`
 	Riwayat   []RiwayatImunisasiResp `json:"riwayat"`
-	Suplemen  []SuplemenResp      `json:"suplemen"`
+	Suplemen  []SuplemenResp         `json:"suplemen"`
 
 	// ImunisasiMandiri: imunisasi di luar jadwal program (dicatat bidan), hanya riwayat.
-	ImunisasiMandiri []ImunisasiMandiriResp `json:"vaksin_mandiri"`
+	ImunisasiMandiri []ImunisasiMandiriResp `json:"imunisasi_mandiri"`
 }
 
 // ---------------------------------------------------------------- helper
@@ -658,12 +658,12 @@ func (s *ImunisasiService) KartuAnak(anakID uuid.UUID, uid uint, role, pos strin
 			TanggalLahir: lahir.Format(imunisasiTglLayout),
 			UsiaBulan:    usiaBulan(lahir, hari), UsiaTeks: usiaTeks(lahir, hari),
 			StatusRiwayatImunisasi: status,
-			MenungguKonfirmasi:  s.repo.JumlahMenungguKonfirmasi(anak.ID),
+			MenungguKonfirmasi:     s.repo.JumlahMenungguKonfirmasi(anak.ID),
 		},
-		Ringkasan:     rk,
-		Jadwal:        jadwal,
-		Riwayat:       make([]RiwayatImunisasiResp, 0, len(riwayat)),
-		Suplemen:      make([]SuplemenResp, 0, len(sup)),
+		Ringkasan:        rk,
+		Jadwal:           jadwal,
+		Riwayat:          make([]RiwayatImunisasiResp, 0, len(riwayat)),
+		Suplemen:         make([]SuplemenResp, 0, len(sup)),
 		ImunisasiMandiri: s.daftarImunisasiMandiri(anak),
 	}
 	for i := len(riwayat) - 1; i >= 0; i-- { // terbaru di atas
@@ -783,14 +783,14 @@ func (s *ImunisasiService) aturJadwalPosyandu(anak *models.Anak, master []models
 
 type ItemImunisasi struct {
 	JenisImunisasiID uuid.UUID
-	DosisKe       int16
+	DosisKe          int16
 }
 
 // itemRiwayat: satu dosis beserta tanggal pemberiannya (untuk validasi berurutan).
 type itemRiwayat struct {
 	JenisImunisasiID uuid.UUID
-	DosisKe       int16
-	Tanggal       time.Time
+	DosisKe          int16
+	Tanggal          time.Time
 }
 
 // ValidasiPemberian: cek setiap imunisasi yang akan dicatat untuk anak pada [tanggal].
@@ -913,7 +913,7 @@ func validasiRiwayat(repo *repository.ImunisasiRepository, anak *models.Anak, it
 
 type CatatRiwayatInput struct {
 	AnakID           uuid.UUID `json:"anak_id" binding:"required"`
-	JenisImunisasiID    uuid.UUID `json:"jenis_vaksin_id" binding:"required"`
+	JenisImunisasiID uuid.UUID `json:"jenis_imunisasi_id" binding:"required"`
 	DosisKe          int16     `json:"dosis_ke" binding:"required"`
 	TanggalPemberian string    `json:"tanggal_pemberian" binding:"required"`
 	Tempat           string    `json:"tempat"`
@@ -1016,7 +1016,7 @@ func (s *ImunisasiService) HapusRiwayat(bidanID uint, pos string, id uuid.UUID) 
 // Lihat imunisasi_riwayat_awal_service.go. Orang tua tidak lagi mengisi riwayat imunisasi.
 
 type RiwayatAwalItem struct {
-	JenisImunisasiID    uuid.UUID `json:"jenis_vaksin_id" binding:"required"`
+	JenisImunisasiID uuid.UUID `json:"jenis_imunisasi_id" binding:"required"`
 	DosisKe          int16     `json:"dosis_ke" binding:"required"`
 	TanggalPemberian string    `json:"tanggal_pemberian" binding:"required"`
 	Tempat           string    `json:"tempat"`
@@ -1244,22 +1244,22 @@ func NamaBuktiValid(nama string) bool { return polaNamaBukti.MatchString(nama) }
 // ---------------------------------------------------------------- statistik (sekretaris)
 
 type StatistikJenisItem struct {
-	JenisImunisasi  JenisImunisasiResp `json:"jenis_vaksin"`
-	JumlahDosis  int             `json:"jumlah_dosis"`
-	JumlahAnak   int             `json:"jumlah_anak"`
-	DosisPerAnak int16           `json:"dosis_per_anak"`
+	JenisImunisasi JenisImunisasiResp `json:"jenis_imunisasi"`
+	JumlahDosis    int                `json:"jumlah_dosis"`
+	JumlahAnak     int                `json:"jumlah_anak"`
+	DosisPerAnak   int16              `json:"dosis_per_anak"`
 }
 
 type StatistikImunisasiResp struct {
-	Posyandu          string               `json:"posyandu"`
-	JumlahAnak      int                  `json:"jumlah_anak"`
-	TotalDiberikan    int                  `json:"total_diberikan"`
-	TotalAnakDiimunisasi int                  `json:"total_anak_divaksin"`
-	AnakJatuhTempo    int                  `json:"anak_jatuh_tempo"`
-	AnakTerlambat     int                  `json:"anak_terlambat"`
-	AnakDasarLengkap  int                  `json:"anak_dasar_lengkap"`
-	AnakUsia12Bulan   int                  `json:"anak_usia_12_bulan"` // sasaran IDL (>= 12 bulan)
-	Jenis             []StatistikJenisItem `json:"jenis"`
+	Posyandu             string               `json:"posyandu"`
+	JumlahAnak           int                  `json:"jumlah_anak"`
+	TotalDiberikan       int                  `json:"total_diberikan"`
+	TotalAnakDiimunisasi int                  `json:"total_anak_diimunisasi"`
+	AnakJatuhTempo       int                  `json:"anak_jatuh_tempo"`
+	AnakTerlambat        int                  `json:"anak_terlambat"`
+	AnakDasarLengkap     int                  `json:"anak_dasar_lengkap"`
+	AnakUsia12Bulan      int                  `json:"anak_usia_12_bulan"` // sasaran IDL (>= 12 bulan)
+	Jenis                []StatistikJenisItem `json:"jenis"`
 }
 
 func (s *ImunisasiService) Statistik(pos string) (*StatistikImunisasiResp, error) {

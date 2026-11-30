@@ -60,7 +60,7 @@ type Anak struct {
 	AlasanArsip    string     `gorm:"column:alasan_arsip;size:100" json:"alasan_arsip,omitempty"`
 
 	// Riwayat imunisasi sebelum posyandu: dicatat bidan pada kunjungan pertama.
-	StatusRiwayatImunisasi     string     `gorm:"column:status_riwayat_vaksin;size:20;not null;default:'belum_ditanya'" json:"status_riwayat_vaksin"`
+	StatusRiwayatImunisasi  string     `gorm:"column:status_riwayat_imunisasi;size:20;not null;default:'belum_ditanya'" json:"status_riwayat_imunisasi"`
 	RiwayatDikonfirmasiOleh *uint      `gorm:"column:riwayat_dikonfirmasi_oleh" json:"riwayat_dikonfirmasi_oleh,omitempty"`
 	RiwayatDikonfirmasiPada *time.Time `gorm:"column:riwayat_dikonfirmasi_pada" json:"riwayat_dikonfirmasi_pada,omitempty"`
 

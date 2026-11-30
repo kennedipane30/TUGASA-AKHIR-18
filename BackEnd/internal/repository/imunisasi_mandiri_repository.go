@@ -14,7 +14,7 @@ import (
 func (r *ImunisasiRepository) ListImunisasiMandiri(anakID uuid.UUID) ([]models.ImunisasiMandiriAnak, error) {
 	list := []models.ImunisasiMandiriAnak{}
 	err := r.db.Where("anak_id = ?", anakID).
-		Order("tanggal_pemberian ASC, nama_vaksin ASC, dosis_ke ASC").Find(&list).Error
+		Order("tanggal_pemberian ASC, nama_imunisasi ASC, dosis_ke ASC").Find(&list).Error
 	return list, err
 }
 
@@ -22,7 +22,7 @@ func (r *ImunisasiRepository) ListImunisasiMandiri(anakID uuid.UUID) ([]models.I
 func (r *ImunisasiRepository) ImunisasiMandiriAda(anakID uuid.UUID, nama string, dosis int16) bool {
 	var n int64
 	r.db.Model(&models.ImunisasiMandiriAnak{}).
-		Where("anak_id = ? AND LOWER(nama_vaksin) = ? AND dosis_ke = ?",
+		Where("anak_id = ? AND LOWER(nama_imunisasi) = ? AND dosis_ke = ?",
 			anakID, strings.ToLower(strings.TrimSpace(nama)), dosis).
 		Count(&n)
 	return n > 0

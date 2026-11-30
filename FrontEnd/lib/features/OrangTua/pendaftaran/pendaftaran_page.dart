@@ -34,7 +34,7 @@ class RencanaItemJadwal {
   factory RencanaItemJadwal.fromApi(Map<String, dynamic> j) => RencanaItemJadwal(
         jenis: j['jenis']?.toString() ?? '',
         kode: j['kode']?.toString() ?? '',
-        jenisImunisasiId: j['jenis_vaksin_id']?.toString() ?? '',
+        jenisImunisasiId: j['jenis_imunisasi_id']?.toString() ?? '',
         nama: j['nama']?.toString() ?? '',
         dosisKe: int.tryParse(j['dosis_ke']?.toString() ?? '') ?? 0,
         keterangan: j['keterangan']?.toString() ?? '',

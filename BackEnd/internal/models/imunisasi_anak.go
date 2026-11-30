@@ -46,7 +46,7 @@ type ImunisasiAnak struct {
 	AnakID uuid.UUID `gorm:"column:anak_id;type:char(36);not null;index" json:"anak_id"`
 
 	// JenisImunisasiID: imunisasi yang diberikan (FK ke jenis_imunisasi).
-	JenisImunisasiID uuid.UUID `gorm:"column:jenis_vaksin_id;type:char(36);not null;index" json:"jenis_vaksin_id"`
+	JenisImunisasiID uuid.UUID `gorm:"column:jenis_imunisasi_id;type:char(36);not null;index" json:"jenis_imunisasi_id"`
 
 	// DosisKe: dosis ke berapa yang diberikan.
 	DosisKe int16 `gorm:"column:dosis_ke;not null" json:"dosis_ke"`
@@ -97,7 +97,7 @@ type ImunisasiAnak struct {
 
 	// Relasi
 	Anak              *Anak           `gorm:"foreignKey:AnakID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"-"`
-	JenisImunisasi    *JenisImunisasi `gorm:"foreignKey:JenisImunisasiID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"jenis_vaksin,omitempty"`
+	JenisImunisasi    *JenisImunisasi `gorm:"foreignKey:JenisImunisasiID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"jenis_imunisasi,omitempty"`
 	Pendaftaran       *Pendaftaran    `gorm:"foreignKey:PendaftaranID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL" json:"-"`
 	DiberikanOlehUser *User           `gorm:"foreignKey:DiberikanOleh;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"-"`
 

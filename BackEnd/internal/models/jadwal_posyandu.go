@@ -15,8 +15,10 @@ type JadwalPosyandu struct {
 	ID             uuid.UUID      `gorm:"type:char(36);primaryKey;column:id" json:"id"`
 	Posyandu       string         `gorm:"column:posyandu;size:20;not null;default:'';index" json:"posyandu"`
 	Tanggal        time.Time      `gorm:"column:tanggal;type:date;not null" json:"tanggal"`
-	JamMulai       string         `gorm:"column:jam_mulai;type:time;not null" json:"jam_mulai"`
-	JamSelesai     *string        `gorm:"column:jam_selesai;type:time" json:"jam_selesai"`
+	// Jam disimpan sebagai teks "HH:MM" (VARCHAR(5)) agar terbaca sama persis di MySQL;
+	// urutan teks "HH:MM" sama dengan urutan waktu sehingga ORDER BY tetap benar.
+	JamMulai       string         `gorm:"column:jam_mulai;size:5;not null" json:"jam_mulai"`
+	JamSelesai     *string        `gorm:"column:jam_selesai;size:5" json:"jam_selesai"`
 	Lokasi         string         `gorm:"column:lokasi;size:150" json:"lokasi"`
 	Status         string         `gorm:"column:status;size:20;default:terjadwal" json:"status"`
 	AlasanBatal    string         `gorm:"column:alasan_batal;type:text" json:"alasan_batal"`
