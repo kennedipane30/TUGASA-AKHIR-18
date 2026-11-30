@@ -55,13 +55,14 @@ dev_dependencies:
 
 # ---------------------------------------------------------------------------
 # DATABASE LOKAL TERENKRIPSI
-# sqlite3 v3 memakai SQLCipher sebagai pengganti SQLite biasa.
+# sqlite3 v3 memakai SQLite3MultipleCiphers (sqlite3mc) sebagai pengganti SQLite
+# biasa; database dienkripsi dengan skema SQLCipher v4 (lihat local_database.dart).
 # (sqlcipher_flutter_libs sudah tidak dipakai lagi sejak sqlite3 v3)
 # ---------------------------------------------------------------------------
 hooks:
   user_defines:
     sqlite3:
-      source: sqlcipher
+      source: sqlite3mc
 
 flutter:
   assets:

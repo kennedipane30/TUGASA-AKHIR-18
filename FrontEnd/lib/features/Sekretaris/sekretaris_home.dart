@@ -414,8 +414,9 @@ class _GrafikHadirPainter extends CustomPainter {
   void _teks(Canvas c, String s, Offset o, {double fs = 11, Color col = const Color(0xFF64748B), bool kanan = false}) {
     final tp = TextPainter(
       text: TextSpan(text: s, style: TextStyle(fontSize: fs, color: col)),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    )
+      ..textDirection = TextDirection.ltr
+      ..layout();
     final dx = kanan ? o.dx - tp.width : o.dx - tp.width / 2;
     tp.paint(c, Offset(dx, o.dy - tp.height / 2));
   }

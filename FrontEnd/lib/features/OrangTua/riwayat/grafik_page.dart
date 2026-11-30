@@ -1207,8 +1207,9 @@ class _KurvaPainter extends CustomPainter {
   }) {
     final tp = TextPainter(
       text: TextSpan(text: s, style: TextStyle(fontSize: fs, color: col)),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    )
+      ..textDirection = TextDirection.ltr
+      ..layout();
 
     c.save();
     c.translate(tengah ? o.dx - tp.width / 2 : o.dx, o.dy - tp.height / 2);
