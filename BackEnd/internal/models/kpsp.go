@@ -83,7 +83,7 @@ func HitungHasilKpsp(jumlahYa int) string {
 // Tabel : pertanyaan_kpsp
 type PertanyaanKpsp struct {
 	// ID: kunci utama (UUID).
-	ID uuid.UUID `gorm:"type:uuid;primaryKey;column:id" json:"id"`
+	ID uuid.UUID `gorm:"type:char(36);primaryKey;column:id" json:"id"`
 
 	// UsiaBulan: kelompok umur lembar KPSP (lihat UsiaKpsp).
 	UsiaBulan int16 `gorm:"column:usia_bulan;not null;uniqueIndex:ux_pertanyaan_kpsp" json:"usia_bulan"`
@@ -117,13 +117,13 @@ func (m *PertanyaanKpsp) BeforeCreate(*gorm.DB) error {
 // Tabel : hasil_kpsp
 type HasilKpsp struct {
 	// ID: kunci utama (UUID).
-	ID uuid.UUID `gorm:"type:uuid;primaryKey;column:id" json:"id"`
+	ID uuid.UUID `gorm:"type:char(36);primaryKey;column:id" json:"id"`
 
 	// AnakID: anak yang diskrining (FK ke anak).
-	AnakID uuid.UUID `gorm:"column:anak_id;type:uuid;not null;index" json:"anak_id"`
+	AnakID uuid.UUID `gorm:"column:anak_id;type:char(36);not null;index" json:"anak_id"`
 
 	// PendaftaranID: kunjungan posyandu saat KPSP diisi (FK ke pendaftaran).
-	PendaftaranID *uuid.UUID `gorm:"column:pendaftaran_id;type:uuid;index" json:"pendaftaran_id"`
+	PendaftaranID *uuid.UUID `gorm:"column:pendaftaran_id;type:char(36);index" json:"pendaftaran_id"`
 
 	// UsiaBulan: kelompok umur lembar KPSP yang dipakai.
 	UsiaBulan int16 `gorm:"column:usia_bulan;not null" json:"usia_bulan"`
@@ -151,7 +151,7 @@ type HasilKpsp struct {
 
 	// Sinkronisasi offline-first
 	Version       int        `gorm:"default:1;column:version" json:"version"`
-	PerangkatAsal *uuid.UUID `gorm:"type:uuid;column:perangkat_asal" json:"perangkat_asal,omitempty"`
+	PerangkatAsal *uuid.UUID `gorm:"type:char(36);column:perangkat_asal" json:"perangkat_asal,omitempty"`
 
 	CreatedAt time.Time      `json:"created_at"`
 	UpdatedAt time.Time      `gorm:"index" json:"updated_at"`
@@ -174,10 +174,10 @@ func (m *HasilKpsp) BeforeCreate(*gorm.DB) error {
 // Tabel : jawaban_kpsp
 type JawabanKpsp struct {
 	// ID: kunci utama (UUID).
-	ID uuid.UUID `gorm:"type:uuid;primaryKey;column:id" json:"id"`
+	ID uuid.UUID `gorm:"type:char(36);primaryKey;column:id" json:"id"`
 
 	// HasilKpspID: lembar KPSP pemilik jawaban ini (FK ke hasil_kpsp).
-	HasilKpspID uuid.UUID `gorm:"column:hasil_kpsp_id;type:uuid;not null;uniqueIndex:ux_jawaban_kpsp" json:"hasil_kpsp_id"`
+	HasilKpspID uuid.UUID `gorm:"column:hasil_kpsp_id;type:char(36);not null;uniqueIndex:ux_jawaban_kpsp" json:"hasil_kpsp_id"`
 
 	// Nomor: nomor pertanyaan 1-10.
 	Nomor int16 `gorm:"column:nomor;not null;uniqueIndex:ux_jawaban_kpsp" json:"nomor"`

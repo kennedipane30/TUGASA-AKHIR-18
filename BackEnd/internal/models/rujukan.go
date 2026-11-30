@@ -22,7 +22,7 @@ const (
 // walaupun data anak diperbarui kemudian.
 type Rujukan struct {
 	// ID: kunci utama (UUID).
-	ID uuid.UUID `gorm:"type:uuid;primaryKey;column:id" json:"id"`
+	ID uuid.UUID `gorm:"type:char(36);primaryKey;column:id" json:"id"`
 
 	// Nomor: nomor surat rujukan, mis. "RJK/SIL/2026/11/001".
 	Nomor string `gorm:"column:nomor;size:40;not null;uniqueIndex:ux_rujukan_nomor" json:"nomor"`
@@ -31,7 +31,7 @@ type Rujukan struct {
 	Posyandu string `gorm:"column:posyandu;size:20;not null;index" json:"posyandu"`
 
 	// AnakID: anak yang dirujuk (FK ke anak).
-	AnakID uuid.UUID `gorm:"column:anak_id;type:uuid;not null;index" json:"anak_id"`
+	AnakID uuid.UUID `gorm:"column:anak_id;type:char(36);not null;index" json:"anak_id"`
 	Anak   *Anak     `gorm:"foreignKey:AnakID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"-"`
 
 	// BidanID: bidan perujuk (FK ke users) dan namanya saat surat dibuat.
@@ -69,7 +69,7 @@ type Rujukan struct {
 	DibatalkanPada *time.Time `gorm:"column:dibatalkan_pada" json:"dibatalkan_pada"`
 
 	Version       int            `gorm:"column:version;default:1" json:"version"`
-	PerangkatAsal *uuid.UUID     `gorm:"column:perangkat_asal;type:uuid" json:"perangkat_asal,omitempty"`
+	PerangkatAsal *uuid.UUID     `gorm:"column:perangkat_asal;type:char(36)" json:"perangkat_asal,omitempty"`
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `gorm:"index" json:"updated_at"`
 	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`

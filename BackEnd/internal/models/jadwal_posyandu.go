@@ -12,7 +12,7 @@ import (
 // 60 menit sebelum jam mulai (konstanta bukaCheckinMenit di service).
 // Posyandu: kode posyandu pemilik jadwal (sitoluama | aek_bolon | silaen).
 type JadwalPosyandu struct {
-	ID             uuid.UUID      `gorm:"type:uuid;primaryKey;column:id" json:"id"`
+	ID             uuid.UUID      `gorm:"type:char(36);primaryKey;column:id" json:"id"`
 	Posyandu       string         `gorm:"column:posyandu;size:20;not null;default:'';index" json:"posyandu"`
 	Tanggal        time.Time      `gorm:"column:tanggal;type:date;not null" json:"tanggal"`
 	JamMulai       string         `gorm:"column:jam_mulai;type:time;not null" json:"jam_mulai"`
@@ -23,7 +23,7 @@ type JadwalPosyandu struct {
 	DibuatOleh     uint           `gorm:"column:dibuat_oleh;not null;index" json:"dibuat_oleh"`
 	DibuatOlehUser *User          `gorm:"foreignKey:DibuatOleh;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"-"`
 	Version        int            `gorm:"default:1;column:version" json:"version"`
-	PerangkatAsal  *uuid.UUID     `gorm:"type:uuid;column:perangkat_asal" json:"perangkat_asal,omitempty"`
+	PerangkatAsal  *uuid.UUID     `gorm:"type:char(36);column:perangkat_asal" json:"perangkat_asal,omitempty"`
 	CreatedAt      time.Time      `json:"created_at"`
 	UpdatedAt      time.Time      `gorm:"index" json:"updated_at"`
 	DeletedAt      gorm.DeletedAt `gorm:"index" json:"-"`

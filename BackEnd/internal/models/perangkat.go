@@ -10,7 +10,7 @@ import (
 // Perangkat: HP pengguna beserta token push (FCM). ID perangkat dipakai sebagai
 // perangkat_asal pada data yang dikirim dari HP tersebut (delta sync).
 type Perangkat struct {
-	ID              uuid.UUID  `gorm:"type:uuid;primaryKey;column:id" json:"id"`
+	ID              uuid.UUID  `gorm:"type:char(36);primaryKey;column:id" json:"id"`
 	UserID          uint       `gorm:"column:user_id;not null;index" json:"user_id"`
 	NamaPerangkat   string     `gorm:"column:nama_perangkat;size:100" json:"nama_perangkat"`
 	Platform        string     `gorm:"column:platform;size:20" json:"platform"`

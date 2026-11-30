@@ -80,7 +80,7 @@ func (r *AnakArsipRepository) LulusAnak(lahirPalingLambat time.Time) (int64, err
 			Where("status = ? AND tanggal_lahir <= ?", models.StatusAnakAktif, lahirPalingLambat.Format("2006-01-02")).
 			Updates(map[string]any{
 				"status":        models.StatusAnakArsip,
-				"tanggal_arsip": gorm.Expr("(tanggal_lahir + INTERVAL '60 months')::date"),
+				"tanggal_arsip": gorm.Expr("DATE_ADD(tanggal_lahir, INTERVAL 60 MONTH)"),
 				"alasan_arsip":  models.AlasanArsipLulus,
 				"version":       gorm.Expr("version + 1"),
 			})

@@ -41,21 +41,21 @@ const (
 // Notifikasi: Notifikasi dan pengingat per pengguna beserta status baca.
 // Kunci: penanda unik per pengguna agar notifikasi yang sama tidak terkirim dua kali.
 type Notifikasi struct {
-	ID              uuid.UUID      `gorm:"type:uuid;primaryKey;column:id" json:"id"`
-	UserID          uint           `gorm:"column:user_id;not null;index;uniqueIndex:ux_notifikasi_user_kunci,where:kunci <> ''" json:"user_id"`
-	Kunci           string         `gorm:"column:kunci;size:150;not null;default:'';uniqueIndex:ux_notifikasi_user_kunci,where:kunci <> ''" json:"-"`
+	ID              uuid.UUID      `gorm:"type:char(36);primaryKey;column:id" json:"id"`
+	UserID          uint           `gorm:"column:user_id;not null;index" json:"user_id"`
+	Kunci           string         `gorm:"column:kunci;size:150;not null;default:''" json:"-"`
 	Jenis           string         `gorm:"column:jenis;size:40" json:"jenis"`
 	Judul           string         `gorm:"column:judul;size:150;not null" json:"judul"`
 	Isi             string         `gorm:"column:isi;type:text" json:"isi"`
 	ObjekTabel      string         `gorm:"column:objek_tabel;size:40" json:"objek_tabel"`
-	ObjekID         *uuid.UUID     `gorm:"column:objek_id;type:uuid" json:"objek_id"`
+	ObjekID         *uuid.UUID     `gorm:"column:objek_id;type:char(36)" json:"objek_id"`
 	DikirimOleh     *uint          `gorm:"column:dikirim_oleh;index" json:"dikirim_oleh"`
 	SudahDibaca     bool           `gorm:"column:sudah_dibaca" json:"sudah_dibaca"`
 	DibacaPada      *time.Time     `gorm:"column:dibaca_pada" json:"dibaca_pada"`
 	User            *User          `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"-"`
 	DikirimOlehUser *User          `gorm:"foreignKey:DikirimOleh;constraint:OnUpdate:CASCADE,OnDelete:SET NULL" json:"-"`
 	Version         int            `gorm:"default:1;column:version" json:"version"`
-	PerangkatAsal   *uuid.UUID     `gorm:"type:uuid;column:perangkat_asal" json:"perangkat_asal,omitempty"`
+	PerangkatAsal   *uuid.UUID     `gorm:"type:char(36);column:perangkat_asal" json:"perangkat_asal,omitempty"`
 	CreatedAt       time.Time      `json:"created_at"`
 	UpdatedAt       time.Time      `gorm:"index" json:"updated_at"`
 	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`

@@ -30,15 +30,15 @@ const (
 //   - 2T : T bulan ini dan T bulan lalu berturut-turut.
 //   - BGM: Bawah Garis Merah, BB/U < -3 SD.
 type PenilaianTimbang struct {
-	ID           uuid.UUID `gorm:"type:uuid;primaryKey;column:id" json:"id"`
-	PengukuranID uuid.UUID `gorm:"column:pengukuran_id;type:uuid;not null;uniqueIndex:ux_penilaian_timbang_pengukuran,where:deleted_at IS NULL" json:"pengukuran_id"`
-	AnakID       uuid.UUID `gorm:"column:anak_id;type:uuid;not null;index" json:"anak_id"`
+	ID           uuid.UUID `gorm:"type:char(36);primaryKey;column:id" json:"id"`
+	PengukuranID uuid.UUID `gorm:"column:pengukuran_id;type:char(36);not null;index" json:"pengukuran_id"`
+	AnakID       uuid.UUID `gorm:"column:anak_id;type:char(36);not null;index" json:"anak_id"`
 	TanggalUkur  time.Time `gorm:"column:tanggal_ukur;type:date;not null;index" json:"tanggal_ukur"`
 	UsiaBulan    int16     `gorm:"column:usia_bulan" json:"usia_bulan"`
 	BbKg         float64   `gorm:"column:bb_kg;type:numeric(10,2)" json:"bb_kg"`
 
 	// Penimbangan sebelumnya (nil bila belum pernah ditimbang).
-	PengukuranSebelumnyaID *uuid.UUID `gorm:"column:pengukuran_sebelumnya_id;type:uuid" json:"pengukuran_sebelumnya_id"`
+	PengukuranSebelumnyaID *uuid.UUID `gorm:"column:pengukuran_sebelumnya_id;type:char(36)" json:"pengukuran_sebelumnya_id"`
 	BbSebelumnya           *float64   `gorm:"column:bb_sebelumnya;type:numeric(10,2)" json:"bb_sebelumnya"`
 	TanggalSebelumnya      *time.Time `gorm:"column:tanggal_sebelumnya;type:date" json:"tanggal_sebelumnya"`
 	SelisihBulan           *int16     `gorm:"column:selisih_bulan" json:"selisih_bulan"`
@@ -56,7 +56,7 @@ type PenilaianTimbang struct {
 	Anak       *Anak       `gorm:"foreignKey:AnakID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"-"`
 
 	Version       int            `gorm:"column:version;default:1" json:"version"`
-	PerangkatAsal *uuid.UUID     `gorm:"column:perangkat_asal;type:uuid" json:"perangkat_asal,omitempty"`
+	PerangkatAsal *uuid.UUID     `gorm:"column:perangkat_asal;type:char(36)" json:"perangkat_asal,omitempty"`
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `gorm:"index" json:"updated_at"`
 	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`

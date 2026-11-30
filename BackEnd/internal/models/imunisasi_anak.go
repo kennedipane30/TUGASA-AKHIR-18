@@ -40,13 +40,13 @@ const (
 // Usia anak saat diimunisasi dihitung dari TanggalPemberian dikurangi tanggal lahir.
 type ImunisasiAnak struct {
 	// ID: kunci utama (UUID).
-	ID uuid.UUID `gorm:"type:uuid;primaryKey;column:id" json:"id"`
+	ID uuid.UUID `gorm:"type:char(36);primaryKey;column:id" json:"id"`
 
 	// AnakID: anak penerima imunisasi (FK ke anak).
-	AnakID uuid.UUID `gorm:"column:anak_id;type:uuid;not null;index" json:"anak_id"`
+	AnakID uuid.UUID `gorm:"column:anak_id;type:char(36);not null;index" json:"anak_id"`
 
 	// JenisImunisasiID: imunisasi yang diberikan (FK ke jenis_imunisasi).
-	JenisImunisasiID uuid.UUID `gorm:"column:jenis_vaksin_id;type:uuid;not null;index" json:"jenis_vaksin_id"`
+	JenisImunisasiID uuid.UUID `gorm:"column:jenis_vaksin_id;type:char(36);not null;index" json:"jenis_vaksin_id"`
 
 	// DosisKe: dosis ke berapa yang diberikan.
 	DosisKe int16 `gorm:"column:dosis_ke;not null" json:"dosis_ke"`
@@ -76,7 +76,7 @@ type ImunisasiAnak struct {
 	FotoBukti string `gorm:"column:foto_bukti;size:120" json:"foto_bukti"`
 
 	// PendaftaranID: kunjungan posyandu saat imunisasi diberikan; nil = imunisasi dari luar.
-	PendaftaranID *uuid.UUID `gorm:"column:pendaftaran_id;type:uuid;index" json:"pendaftaran_id"`
+	PendaftaranID *uuid.UUID `gorm:"column:pendaftaran_id;type:char(36);index" json:"pendaftaran_id"`
 
 	// DiberikanOleh: user yang mencatat (bidan, atau orang tua untuk laporan).
 	DiberikanOleh uint `gorm:"column:diberikan_oleh;not null;index" json:"diberikan_oleh"`
@@ -103,7 +103,7 @@ type ImunisasiAnak struct {
 
 	// Sinkronisasi offline-first
 	Version       int        `gorm:"default:1;column:version" json:"version"`
-	PerangkatAsal *uuid.UUID `gorm:"type:uuid;column:perangkat_asal" json:"perangkat_asal,omitempty"`
+	PerangkatAsal *uuid.UUID `gorm:"type:char(36);column:perangkat_asal" json:"perangkat_asal,omitempty"`
 
 	CreatedAt time.Time      `json:"created_at"`
 	UpdatedAt time.Time      `gorm:"index" json:"updated_at"`

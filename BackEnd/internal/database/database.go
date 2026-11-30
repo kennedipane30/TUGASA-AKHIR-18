@@ -3,92 +3,92 @@ package database
 import (
 	"fmt"
 	"log"
+	"net/url"
 	"os"
+	"strings"
 
 	"posyandu-api/internal/models"
 
-	"gorm.io/driver/postgres"
+	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
 
+// Connect: koneksi ke MySQL / MariaDB (XAMPP) lalu membuat seluruh tabel otomatis.
+// Variabel .env: DB_HOST, DB_PORT (default 3306), DB_USER, DB_PASSWORD, DB_NAME.
 func Connect() (*gorm.DB, error) {
-	// DB_PASSWORD adalah kredensial PostgreSQL (bukan login aplikasi).
+	port := os.Getenv("DB_PORT")
+	if port == "" {
+		port = "3306"
+	}
+	// parseTime: kolom DATE/DATETIME dibaca sebagai time.Time; loc: zona waktu WIB.
 	dsn := fmt.Sprintf(
-		"host=%s port=%s user=%s password=%s dbname=%s sslmode=disable TimeZone=Asia/Jakarta",
-		os.Getenv("DB_HOST"), os.Getenv("DB_PORT"), os.Getenv("DB_USER"),
-		os.Getenv("DB_PASSWORD"), os.Getenv("DB_NAME"),
+		"%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=true&loc=%s",
+		os.Getenv("DB_USER"), os.Getenv("DB_PASSWORD"),
+		os.Getenv("DB_HOST"), port, os.Getenv("DB_NAME"),
+		url.QueryEscape("Asia/Jakarta"),
 	)
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	db, err := gorm.Open(mysql.New(mysql.Config{
+		DSN:               dsn,
+		DefaultStringSize: 255, // kolom teks tanpa ukuran menjadi VARCHAR(255)
+	}), &gorm.Config{})
 	if err != nil {
 		return nil, err
 	}
-
-	// Perbaiki tipe kolom jam lama (timestamptz) menjadi time sebelum AutoMigrate.
-	for _, kolom := range []string{"jam_mulai", "jam_selesai"} {
-		sql := fmt.Sprintf(`
-DO $$
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_name = 'jadwal_posyandu'
-      AND column_name = '%[1]s'
-      AND data_type <> 'time without time zone'
-  ) THEN
-    ALTER TABLE jadwal_posyandu
-      ALTER COLUMN %[1]s TYPE time
-      USING (%[1]s AT TIME ZONE 'Asia/Jakarta')::time;
-  END IF;
-END $$;`, kolom)
-		if err := db.Exec(sql).Error; err != nil {
-			log.Printf("peringatan: perbaikan kolom %s gagal: %v", kolom, err)
-		}
-	}
-
-	// Login memakai PIN: ganti nama kolom lama tanpa menghilangkan data akun.
-	gantiNamaKolom(db, "users", "password", "pin_hash")
-	gantiNamaKolom(db, "users", "must_change_password", "wajib_ganti_pin")
-
-	// Angka ukur (BB, TB, LK, LILA, berat/panjang lahir) kini bebas tanpa batas atas:
-	// perlebar kolom numeric lama agar angka besar tetap muat.
-	perlebarKolom(db, "numeric(10,2)", map[string][]string{
-		"pengukuran":        {"bb_kg"},
-		"anak":              {"berat_lahir_kg"},
-		"status_gizi":       {"z_bbu", "z_tbu", "z_bbtb", "z_lku"},
-		"penilaian_timbang": {"bb_kg", "bb_sebelumnya", "z_bbu"},
-	})
-	perlebarKolom(db, "numeric(10,1)", map[string][]string{
-		"pengukuran":  {"tb_cm", "lingkar_kepala_cm", "lila_cm"},
-		"anak":        {"panjang_lahir_cm"},
-		"status_gizi": {"tb_koreksi_cm"},
-	})
 
 	if err := db.AutoMigrate(models.AllModels()...); err != nil {
 		return nil, err
 	}
 
+	buatIndeksUnikAktif(db)
 	samakanKodePosyandu(db)
 	isiPosyanduData(db)
 	return db, nil
 }
 
-// gantiNamaKolom: RENAME COLUMN lama -> baru bila kolom lama masih ada dan kolom baru
-// belum ada. Aman dijalankan berulang kali (setelah berhasil, tidak melakukan apa pun).
-func gantiNamaKolom(db *gorm.DB, tabel, lama, baru string) {
-	sql := fmt.Sprintf(`
-DO $$
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_name = '%[1]s' AND column_name = '%[2]s'
-  ) AND NOT EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_name = '%[1]s' AND column_name = '%[3]s'
-  ) THEN
-    ALTER TABLE %[1]s RENAME COLUMN %[2]s TO %[3]s;
-  END IF;
-END $$;`, tabel, lama, baru)
-	if err := db.Exec(sql).Error; err != nil {
-		log.Printf("peringatan: ganti nama kolom %s.%s gagal: %v", tabel, lama, err)
+// indeksUnik: unique index yang hanya berlaku untuk baris tertentu
+// (mis. baris yang belum dihapus / soft delete).
+type indeksUnik struct {
+	tabel string
+	nama  string
+	kolom []string
+	ekspr string // nilai kolom bantu: NULL berarti baris tidak ikut dicek unik
+	bantu string // nama kolom bantu (generated column)
+	tipe  string
+}
+
+// MySQL tidak mendukung partial unique index (WHERE ...). Sebagai gantinya dibuat
+// kolom bantu (generated column) yang bernilai NULL untuk baris yang tidak perlu
+// dicek, lalu unique index memakai kolom tersebut (MySQL mengizinkan banyak NULL).
+var daftarIndeksUnik = []indeksUnik{
+	{"orang_tua", "ux_orang_tua_nik", []string{"nik"}, "IF(deleted_at IS NULL, 1, NULL)", "aktif_unik", "TINYINT"},
+	{"anak", "ux_anak_nik", []string{"nik"}, "IF(deleted_at IS NULL, 1, NULL)", "aktif_unik", "TINYINT"},
+	{"pendaftaran", "ux_pendaftaran_komposit", []string{"jadwal_id", "anak_id"}, "IF(deleted_at IS NULL, 1, NULL)", "aktif_unik", "TINYINT"},
+	{"pengukuran", "ux_pengukuran_pendaftaran_id", []string{"pendaftaran_id"}, "IF(deleted_at IS NULL, 1, NULL)", "aktif_unik", "TINYINT"},
+	{"pemeriksaan_bidan", "ux_pemeriksaan_bidan_pendaftaran_id", []string{"pendaftaran_id"}, "IF(deleted_at IS NULL, 1, NULL)", "aktif_unik", "TINYINT"},
+	{"status_gizi", "ux_status_gizi_pengukuran", []string{"pengukuran_id"}, "IF(deleted_at IS NULL, 1, NULL)", "aktif_unik", "TINYINT"},
+	{"penilaian_timbang", "ux_penilaian_timbang_pengukuran", []string{"pengukuran_id"}, "IF(deleted_at IS NULL, 1, NULL)", "aktif_unik", "TINYINT"},
+	{"notifikasi", "ux_notifikasi_user_kunci", []string{"user_id"}, "IF(kunci <> '', kunci, NULL)", "kunci_unik", "VARCHAR(150)"},
+}
+
+// buatIndeksUnikAktif: aman dijalankan berulang kali (yang sudah ada dilewati).
+func buatIndeksUnikAktif(db *gorm.DB) {
+	m := db.Migrator()
+	for _, x := range daftarIndeksUnik {
+		if !m.HasColumn(x.tabel, x.bantu) {
+			sql := fmt.Sprintf("ALTER TABLE `%s` ADD COLUMN `%s` %s GENERATED ALWAYS AS (%s) VIRTUAL",
+				x.tabel, x.bantu, x.tipe, x.ekspr)
+			if err := db.Exec(sql).Error; err != nil {
+				log.Printf("peringatan: kolom bantu %s.%s gagal dibuat: %v", x.tabel, x.bantu, err)
+				continue
+			}
+		}
+		if !m.HasIndex(x.tabel, x.nama) {
+			kolom := "`" + strings.Join(append(append([]string{}, x.kolom...), x.bantu), "`, `") + "`"
+			sql := fmt.Sprintf("CREATE UNIQUE INDEX `%s` ON `%s` (%s)", x.nama, x.tabel, kolom)
+			if err := db.Exec(sql).Error; err != nil {
+				log.Printf("peringatan: unique index %s gagal dibuat: %v", x.nama, err)
+			}
+		}
 	}
 }
 
@@ -123,29 +123,5 @@ func isiPosyanduData(db *gorm.DB) {
 		"UPDATE users SET posyandu = ? WHERE role <> 'admin' AND (posyandu IS NULL OR posyandu = '')", def,
 	).Error; err != nil {
 		log.Printf("peringatan: isi posyandu akun gagal: %v", err)
-	}
-}
-// perlebarKolom: ubah tipe kolom numeric lama ke [tipe] bila presisinya masih lebih kecil.
-// Aman dijalankan berulang kali (kolom yang sudah sesuai atau belum ada dilewati).
-func perlebarKolom(db *gorm.DB, tipe string, kolom map[string][]string) {
-	var presisi int
-	fmt.Sscanf(tipe, "numeric(%d", &presisi)
-	for tabel, daftar := range kolom {
-		for _, k := range daftar {
-			sql := fmt.Sprintf(`
-DO $$
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_name = '%[1]s' AND column_name = '%[2]s'
-      AND numeric_precision < %[4]d
-  ) THEN
-    ALTER TABLE %[1]s ALTER COLUMN %[2]s TYPE %[3]s;
-  END IF;
-END $$;`, tabel, k, tipe, presisi)
-			if err := db.Exec(sql).Error; err != nil {
-				log.Printf("peringatan: perlebar kolom %s.%s gagal: %v", tabel, k, err)
-			}
-		}
 	}
 }

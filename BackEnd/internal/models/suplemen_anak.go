@@ -24,10 +24,10 @@ import (
 // menampilkannya sebagai nama yang mudah dibaca.
 type SuplemenAnak struct {
 	// ID: kunci utama (UUID).
-	ID uuid.UUID `gorm:"type:uuid;primaryKey;column:id" json:"id"`
+	ID uuid.UUID `gorm:"type:char(36);primaryKey;column:id" json:"id"`
 
 	// AnakID: anak penerima suplemen (FK ke anak).
-	AnakID uuid.UUID `gorm:"column:anak_id;type:uuid;not null;index" json:"anak_id"`
+	AnakID uuid.UUID `gorm:"column:anak_id;type:char(36);not null;index" json:"anak_id"`
 
 	// Jenis: nama suplemen, mis. "Obat Cacing (Albendazol)".
 	Jenis string `gorm:"column:jenis;size:100" json:"jenis"`
@@ -52,7 +52,7 @@ type SuplemenAnak struct {
 	KeteranganDosis string `gorm:"column:keterangan_dosis;size:200" json:"keterangan_dosis"`
 
 	// PendaftaranID: kunjungan posyandu saat suplemen diberikan.
-	PendaftaranID *uuid.UUID `gorm:"column:pendaftaran_id;type:uuid;index" json:"pendaftaran_id"`
+	PendaftaranID *uuid.UUID `gorm:"column:pendaftaran_id;type:char(36);index" json:"pendaftaran_id"`
 
 	// DiberikanOleh: user bidan yang mencatat (FK ke users).
 	DiberikanOleh uint `gorm:"column:diberikan_oleh;not null;index" json:"diberikan_oleh"`
@@ -67,7 +67,7 @@ type SuplemenAnak struct {
 
 	// Sinkronisasi offline-first
 	Version       int        `gorm:"default:1;column:version" json:"version"`
-	PerangkatAsal *uuid.UUID `gorm:"type:uuid;column:perangkat_asal" json:"perangkat_asal,omitempty"`
+	PerangkatAsal *uuid.UUID `gorm:"type:char(36);column:perangkat_asal" json:"perangkat_asal,omitempty"`
 
 	CreatedAt time.Time      `json:"created_at"`
 	UpdatedAt time.Time      `gorm:"index" json:"updated_at"`

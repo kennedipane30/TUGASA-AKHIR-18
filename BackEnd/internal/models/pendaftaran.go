@@ -9,9 +9,9 @@ import (
 
 // Pendaftaran: Pendaftaran, check-in, dan kehadiran anak pada satu jadwal.
 type Pendaftaran struct {
-	ID                   uuid.UUID       `gorm:"type:uuid;primaryKey;column:id" json:"id"`
-	JadwalID             uuid.UUID       `gorm:"column:jadwal_id;type:uuid;not null;uniqueIndex:ux_pendaftaran_komposit,where:deleted_at IS NULL" json:"jadwal_id"`
-	AnakID               uuid.UUID       `gorm:"column:anak_id;type:uuid;not null;uniqueIndex:ux_pendaftaran_komposit,where:deleted_at IS NULL" json:"anak_id"`
+	ID                   uuid.UUID       `gorm:"type:char(36);primaryKey;column:id" json:"id"`
+	JadwalID             uuid.UUID       `gorm:"column:jadwal_id;type:char(36);not null;index" json:"jadwal_id"`
+	AnakID               uuid.UUID       `gorm:"column:anak_id;type:char(36);not null;index" json:"anak_id"`
 	StatusKehadiran      string          `gorm:"column:status_kehadiran;size:20;default:terdaftar" json:"status_kehadiran"`
 	Sumber               string          `gorm:"column:sumber;size:10;default:mandiri" json:"sumber"`
 	NomorAntrean         *int16          `gorm:"column:nomor_antrean" json:"nomor_antrean"`
@@ -24,7 +24,7 @@ type Pendaftaran struct {
 	Anak                 *Anak           `gorm:"foreignKey:AnakID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"-"`
 	DiverifikasiOlehUser *User           `gorm:"foreignKey:DiverifikasiOleh;constraint:OnUpdate:CASCADE,OnDelete:SET NULL" json:"-"`
 	Version              int             `gorm:"default:1;column:version" json:"version"`
-	PerangkatAsal        *uuid.UUID      `gorm:"type:uuid;column:perangkat_asal" json:"perangkat_asal,omitempty"`
+	PerangkatAsal        *uuid.UUID      `gorm:"type:char(36);column:perangkat_asal" json:"perangkat_asal,omitempty"`
 	CreatedAt            time.Time       `json:"created_at"`
 	UpdatedAt            time.Time       `gorm:"index" json:"updated_at"`
 	DeletedAt            gorm.DeletedAt  `gorm:"index" json:"-"`

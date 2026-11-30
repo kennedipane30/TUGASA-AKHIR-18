@@ -45,10 +45,10 @@ const (
 
 // Anak: data identitas anak.
 type Anak struct {
-	ID             uuid.UUID  `gorm:"type:uuid;primaryKey;column:id" json:"id"`
-	KeluargaID     uuid.UUID  `gorm:"column:keluarga_id;type:uuid;not null;index" json:"keluarga_id"`
+	ID             uuid.UUID  `gorm:"type:char(36);primaryKey;column:id" json:"id"`
+	KeluargaID     uuid.UUID  `gorm:"column:keluarga_id;type:char(36);not null;index" json:"keluarga_id"`
 	Keluarga       *Keluarga  `gorm:"foreignKey:KeluargaID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"-"`
-	NIK            *string    `gorm:"column:nik;size:16;uniqueIndex:ux_anak_nik,where:deleted_at IS NULL" json:"nik,omitempty"`
+	NIK            *string    `gorm:"column:nik;size:16;index" json:"nik,omitempty"`
 	Nama           string     `gorm:"column:nama;size:100;not null" json:"nama"`
 	TanggalLahir   time.Time  `gorm:"column:tanggal_lahir;type:date;not null" json:"tanggal_lahir"`
 	JenisKelamin   string     `gorm:"column:jenis_kelamin;size:1;not null" json:"jenis_kelamin"` // L | P
@@ -65,7 +65,7 @@ type Anak struct {
 	RiwayatDikonfirmasiPada *time.Time `gorm:"column:riwayat_dikonfirmasi_pada" json:"riwayat_dikonfirmasi_pada,omitempty"`
 
 	Version       int            `gorm:"column:version;default:1" json:"version"`
-	PerangkatAsal *uuid.UUID     `gorm:"column:perangkat_asal;type:uuid" json:"perangkat_asal,omitempty"`
+	PerangkatAsal *uuid.UUID     `gorm:"column:perangkat_asal;type:char(36)" json:"perangkat_asal,omitempty"`
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `gorm:"index" json:"updated_at"`
 	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`

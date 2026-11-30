@@ -9,9 +9,9 @@ import (
 
 // PemeriksaanBidan: Pemeriksaan singkat, evaluasi, dan saran dari bidan.
 type PemeriksaanBidan struct {
-	ID                    uuid.UUID      `gorm:"type:uuid;primaryKey;column:id" json:"id"`
-	PendaftaranID         uuid.UUID      `gorm:"column:pendaftaran_id;type:uuid;not null;uniqueIndex:ux_pemeriksaan_bidan_pendaftaran_id,where:deleted_at IS NULL" json:"pendaftaran_id"`
-	PengukuranID          *uuid.UUID     `gorm:"column:pengukuran_id;type:uuid;index" json:"pengukuran_id"`
+	ID                    uuid.UUID      `gorm:"type:char(36);primaryKey;column:id" json:"id"`
+	PendaftaranID         uuid.UUID      `gorm:"column:pendaftaran_id;type:char(36);not null;index" json:"pendaftaran_id"`
+	PengukuranID          *uuid.UUID     `gorm:"column:pengukuran_id;type:char(36);index" json:"pengukuran_id"`
 	BidanID               uint           `gorm:"column:bidan_id;not null;index" json:"bidan_id"`
 	Demam                 bool           `gorm:"column:demam" json:"demam"`
 	Diare                 bool           `gorm:"column:diare" json:"diare"`
@@ -28,7 +28,7 @@ type PemeriksaanBidan struct {
 	Pengukuran            *Pengukuran    `gorm:"foreignKey:PengukuranID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL" json:"-"`
 	Bidan                 *User          `gorm:"foreignKey:BidanID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"-"`
 	Version               int            `gorm:"default:1;column:version" json:"version"`
-	PerangkatAsal         *uuid.UUID     `gorm:"type:uuid;column:perangkat_asal" json:"perangkat_asal,omitempty"`
+	PerangkatAsal         *uuid.UUID     `gorm:"type:char(36);column:perangkat_asal" json:"perangkat_asal,omitempty"`
 	CreatedAt             time.Time      `json:"created_at"`
 	UpdatedAt             time.Time      `gorm:"index" json:"updated_at"`
 	DeletedAt             gorm.DeletedAt `gorm:"index" json:"-"`

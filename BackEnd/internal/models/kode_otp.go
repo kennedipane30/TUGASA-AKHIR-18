@@ -25,7 +25,7 @@ const (
 // Kode hangus bila lewat KedaluwarsaPada (5 menit), salah 5 kali, atau
 // diganti kode baru (kirim ulang).
 type KodeOTP struct {
-	ID     uuid.UUID `gorm:"type:uuid;primaryKey;column:id" json:"id"`
+	ID     uuid.UUID `gorm:"type:char(36);primaryKey;column:id" json:"id"`
 	NoHP   string    `gorm:"column:no_hp;size:20;not null;index:ix_kode_otp_hp_tujuan" json:"no_hp"`
 	Tujuan string    `gorm:"column:tujuan;size:20;not null;index:ix_kode_otp_hp_tujuan" json:"tujuan"`
 

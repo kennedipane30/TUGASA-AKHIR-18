@@ -35,10 +35,10 @@ const (
 // jarak minimal 28 hari dari dosis 1, kelompok "dasar".
 type JadwalImunisasi struct {
 	// ID: kunci utama (UUID).
-	ID uuid.UUID `gorm:"type:uuid;primaryKey;column:id" json:"id"`
+	ID uuid.UUID `gorm:"type:char(36);primaryKey;column:id" json:"id"`
 
 	// JenisImunisasiID: imunisasi yang dijadwalkan (FK ke jenis_imunisasi).
-	JenisImunisasiID uuid.UUID `gorm:"column:jenis_vaksin_id;type:uuid;not null;uniqueIndex:ux_jadwal_imunisasi_komposit" json:"jenis_vaksin_id"`
+	JenisImunisasiID uuid.UUID `gorm:"column:jenis_vaksin_id;type:char(36);not null;uniqueIndex:ux_jadwal_imunisasi_komposit" json:"jenis_vaksin_id"`
 
 	// DosisKe: urutan dosis (1, 2, 3, ...).
 	DosisKe int16 `gorm:"column:dosis_ke;not null;uniqueIndex:ux_jadwal_imunisasi_komposit" json:"dosis_ke"`

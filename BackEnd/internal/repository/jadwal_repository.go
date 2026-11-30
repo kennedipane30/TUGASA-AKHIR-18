@@ -164,7 +164,7 @@ func (r *JadwalRepository) ListPendaftaranJadwal(jadwalID uuid.UUID, status ...s
 		q = q.Where("status_kehadiran IN ?", status)
 	}
 	// Urut sesuai siapa yang check-in lebih dulu; yang belum check-in di akhir.
-	err := q.Order("waktu_checkin ASC NULLS LAST").Order("nomor_antrean ASC").Find(&list).Error
+	err := q.Order("waktu_checkin IS NULL").Order("waktu_checkin ASC").Order("nomor_antrean ASC").Find(&list).Error
 	return list, err
 }
 
@@ -186,7 +186,7 @@ func (r *JadwalRepository) petaPendaftaran(model any, ids []uuid.UUID) (map[uuid
 	}
 	var kolom []string
 	if err := r.db.Model(model).Where("pendaftaran_id IN ?", ids).
-		Pluck("pendaftaran_id::text", &kolom).Error; err != nil {
+		Pluck("pendaftaran_id", &kolom).Error; err != nil {
 		return nil, err
 	}
 	for _, k := range kolom {

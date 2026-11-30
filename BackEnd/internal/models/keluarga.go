@@ -10,7 +10,7 @@ import (
 // Keluarga: satu keluarga anak (alamat dan RT/RW).
 // Posyandu: kode posyandu keluarga (sitoluama | aek_bolon | silaen), dipilih saat registrasi.
 type Keluarga struct {
-	ID            uuid.UUID      `gorm:"type:uuid;primaryKey;column:id" json:"id"`
+	ID            uuid.UUID      `gorm:"type:char(36);primaryKey;column:id" json:"id"`
 	Posyandu      string         `gorm:"column:posyandu;size:20;not null;default:'';index" json:"posyandu"`
 	Alamat        string         `gorm:"column:alamat;type:text" json:"alamat"`
 	RT            string         `gorm:"column:rt;size:5" json:"rt"`
@@ -19,7 +19,7 @@ type Keluarga struct {
 	TanpaAyah     bool           `gorm:"column:tanpa_ayah;default:false" json:"tanpa_ayah"`
 	Status        string         `gorm:"column:status;size:10;default:aktif" json:"status"`
 	Version       int            `gorm:"column:version;default:1" json:"version"`
-	PerangkatAsal *uuid.UUID     `gorm:"column:perangkat_asal;type:uuid" json:"perangkat_asal,omitempty"`
+	PerangkatAsal *uuid.UUID     `gorm:"column:perangkat_asal;type:char(36)" json:"perangkat_asal,omitempty"`
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `gorm:"index" json:"updated_at"`
 	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`

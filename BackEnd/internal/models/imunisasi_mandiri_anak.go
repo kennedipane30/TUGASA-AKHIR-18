@@ -12,8 +12,8 @@ import (
 // klinik, atau bidan praktik. Dicatat bidan saat kunjungan pertama anak.
 // Hanya catatan riwayat: tidak memengaruhi jadwal imunisasi program.
 type ImunisasiMandiriAnak struct {
-	ID     uuid.UUID `gorm:"type:uuid;primaryKey;column:id" json:"id"`
-	AnakID uuid.UUID `gorm:"column:anak_id;type:uuid;not null;index" json:"anak_id"`
+	ID     uuid.UUID `gorm:"type:char(36);primaryKey;column:id" json:"id"`
+	AnakID uuid.UUID `gorm:"column:anak_id;type:char(36);not null;index" json:"anak_id"`
 	Anak   *Anak     `gorm:"foreignKey:AnakID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"-"`
 
 	// NamaImunisasi: nama imunisasi sesuai keterangan / Buku KIA, mis. "Rotavirus".
@@ -29,7 +29,7 @@ type ImunisasiMandiriAnak struct {
 	DicatatOlehUser *User `gorm:"foreignKey:DicatatOleh;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"-"`
 
 	Version       int            `gorm:"column:version;default:1" json:"version"`
-	PerangkatAsal *uuid.UUID     `gorm:"column:perangkat_asal;type:uuid" json:"perangkat_asal,omitempty"`
+	PerangkatAsal *uuid.UUID     `gorm:"column:perangkat_asal;type:char(36)" json:"perangkat_asal,omitempty"`
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `gorm:"index" json:"updated_at"`
 	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`

@@ -24,7 +24,7 @@ const (
 // Acuan berisi umur (bulan) atau panjang/tinggi badan (cm) sesuai SatuanAcuan.
 // Isi tabel ini dengan: go run ./cmd/import-standar
 type StandarAntropometri struct {
-	ID           uuid.UUID `gorm:"type:uuid;primaryKey;column:id" json:"id"`
+	ID           uuid.UUID `gorm:"type:char(36);primaryKey;column:id" json:"id"`
 	Indeks       string    `gorm:"column:indeks;size:10;not null;uniqueIndex:ux_standar_antropometri_komposit" json:"indeks"`
 	JenisKelamin string    `gorm:"column:jenis_kelamin;size:1;not null;uniqueIndex:ux_standar_antropometri_komposit" json:"jenis_kelamin"`
 	Acuan        float64   `gorm:"column:acuan;type:numeric(5,1);not null;uniqueIndex:ux_standar_antropometri_komposit" json:"acuan"`

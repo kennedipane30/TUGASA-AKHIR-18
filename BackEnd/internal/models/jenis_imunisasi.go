@@ -24,7 +24,7 @@ import (
 // (IsActive = false) agar riwayat imunisasi lama tetap utuh.
 type JenisImunisasi struct {
 	// ID: kunci utama (UUID).
-	ID uuid.UUID `gorm:"type:uuid;primaryKey;column:id" json:"id"`
+	ID uuid.UUID `gorm:"type:char(36);primaryKey;column:id" json:"id"`
 
 	// Kode: kode unik imunisasi, mis. "BCG", "DPT-HB-HIB".
 	Kode string `gorm:"column:kode;size:20;not null;uniqueIndex:ux_jenis_vaksin_kode" json:"kode"`
