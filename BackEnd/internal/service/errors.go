@@ -26,6 +26,12 @@ type ErrTerlarang struct{ Pesan string }
 
 func (e ErrTerlarang) Error() string { return e.Pesan }
 
+// ErrSinkron: data dari antrean HP ditolak karena konflik version atau sudah dikunci
+// (kode 409). Status: models.StatusDataKonflik | models.StatusDataDikunci.
+type ErrSinkron struct{ Status, Pesan string }
+
+func (e ErrSinkron) Error() string { return e.Pesan }
+
 func validasi(format string, a ...any) error  { return ErrValidasi{fmt.Sprintf(format, a...)} }
 func konflik(format string, a ...any) error   { return ErrKonflik{fmt.Sprintf(format, a...)} }
 func terlarang(format string, a ...any) error { return ErrTerlarang{fmt.Sprintf(format, a...)} }

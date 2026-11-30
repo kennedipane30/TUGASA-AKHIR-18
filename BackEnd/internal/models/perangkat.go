@@ -17,6 +17,8 @@ type Perangkat struct {
 	VersiAplikasi   string     `gorm:"column:versi_aplikasi;size:20" json:"versi_aplikasi"`
 	TokenFCM        string     `gorm:"column:token_fcm;size:255;not null;default:'';index" json:"-"`
 	TokenDiperbarui *time.Time `gorm:"column:token_diperbarui" json:"token_diperbarui"`
+	// TerakhirSinkron: waktu (jam server) HP ini terakhir push/pull delta sync.
+	TerakhirSinkron *time.Time `gorm:"column:terakhir_sinkron;index" json:"terakhir_sinkron"`
 	User            *User      `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"-"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`

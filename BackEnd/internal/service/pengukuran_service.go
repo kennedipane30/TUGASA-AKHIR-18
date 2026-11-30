@@ -20,7 +20,6 @@ import (
 // Fitur kader: antrean pendataan dan pencatatan pengukuran anak
 // (berat, tinggi, lingkar kepala, LILA, keluhan).
 
-
 type PengukuranInput struct {
 	BbKg            float64  `json:"bb_kg" binding:"required"`
 	TbCm            float64  `json:"tb_cm" binding:"required"`
@@ -130,7 +129,29 @@ func (s *PelayananService) AntreanKader(jadwalID uuid.UUID, pos string) ([]Antre
 	return out, nil
 }
 
+// OpsiSync: data tambahan bila pengukuran dikirim dari antrean HP (delta sync).
+// nil = input langsung (online) seperti sebelumnya.
+type OpsiSync struct {
+	ID        uuid.UUID // UUID dibuat di HP; kirim ulang tidak membuat data dobel
+	Version   int       // version data di HP (baru = 1, diubah = version server + 1)
+	Perangkat uuid.UUID // HP pengirim (perangkat_asal)
+}
+
 func (s *PelayananService) CatatPengukuran(kaderID uint, pos string, pendaftaranID uuid.UUID, in PengukuranInput) (*models.Pengukuran, error) {
+	return s.catatPengukuran(kaderID, pos, pendaftaranID, in, nil)
+}
+
+// CatatPengukuranSync: pengukuran dari antrean HP. Aturan version:
+//   - data belum ada di server          -> dibuat dengan UUID dari HP
+//   - version HP = version server + 1   -> perubahan diterima
+//   - version HP = version server dan
+//     dikirim HP yang sama             -> kirim ulang (jawaban sebelumnya hilang), ditimpa tanpa dobel
+//   - selain itu                        -> konflik (data sudah diubah perangkat/pengguna lain)
+func (s *PelayananService) CatatPengukuranSync(kaderID uint, pos string, pendaftaranID uuid.UUID, in PengukuranInput, opsi OpsiSync) (*models.Pengukuran, error) {
+	return s.catatPengukuran(kaderID, pos, pendaftaranID, in, &opsi)
+}
+
+func (s *PelayananService) catatPengukuran(kaderID uint, pos string, pendaftaranID uuid.UUID, in PengukuranInput, sync *OpsiSync) (*models.Pengukuran, error) {
 	p, err := s.pendaftaranPos(pendaftaranID, pos)
 	if err != nil {
 		return nil, err
@@ -144,16 +165,30 @@ func (s *PelayananService) CatatPengukuran(kaderID uint, pos string, pendaftaran
 	if p.Anak == nil {
 		return nil, ErrAnakTidakAda
 	}
+	lama, err := s.repo.GetPengukuran(p.ID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		lama, err = nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if sync != nil {
+		if err := s.cekVersiSync(p.ID, lama, sync); err != nil {
+			return lama, err
+		}
+		// Kirim ulang dengan isi yang sama (jawaban server sebelumnya tidak sampai ke HP):
+		// tidak disimpan ulang, cukup dijawab berhasil.
+		if lama != nil && sync.Version == lama.Version && samaIsiPengukuran(lama, in) {
+			return lama, nil
+		}
+	}
 	// Urutan pencatatan bebas: bidan boleh mencatat lebih dulu (pengukuran kader
 	// tertunda/offline). Pengukuran BARU selalu diterima agar data kader tidak hilang,
 	// juga setelah jadwal selesai (data tertunda dari HP). Yang dikunci setelah jadwal
 	// selesai hanya MENGUBAH pengukuran yang sudah ada.
-	if jadwalSelesai(p.Jadwal) {
-		if _, err := s.repo.GetPengukuran(p.ID); err == nil {
-			return nil, konflik("jadwal posyandu sudah selesai, pengukuran tidak dapat diubah lagi")
-		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, err
-		}
+	if lama != nil && jadwalSelesai(p.Jadwal) {
+		return lama, ErrSinkron{Status: models.StatusDataDikunci,
+			Pesan: "jadwal posyandu sudah selesai, pengukuran tidak dapat diubah lagi"}
 	}
 
 	// validasi angka
@@ -174,7 +209,9 @@ func (s *PelayananService) CatatPengukuran(kaderID uint, pos string, pendaftaran
 		}
 	}
 
-	hari := hariIni()
+	// Tanggal ukur = tanggal jadwal posyandu (bukan jam HP / jam server saat data
+	// tertunda baru terkirim), agar usia & status gizi tetap benar.
+	hari := tanggalJadwal(p.Jadwal)
 	usia := usiaBulan(p.Anak.TanggalLahir, hari)
 	cara := strings.TrimSpace(in.CaraUkur)
 	switch cara {
@@ -207,10 +244,9 @@ func (s *PelayananService) CatatPengukuran(kaderID uint, pos string, pendaftaran
 		return nil, err
 	}
 
-	m, err := s.repo.GetPengukuran(p.ID)
-	baru := false
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		baru = true
+	m := lama
+	baru := lama == nil
+	if baru {
 		m = &models.Pengukuran{
 			PendaftaranID: p.ID,
 			AnakID:        p.AnakID,
@@ -218,11 +254,17 @@ func (s *PelayananService) CatatPengukuran(kaderID uint, pos string, pendaftaran
 			DicatatOleh:   kaderID,
 			Version:       1,
 		}
-	} else if err != nil {
-		return nil, err
-	} else {
+		if sync != nil {
+			m.ID = sync.ID
+		}
+	} else if sync == nil || sync.Version > m.Version {
 		m.Version++
 	}
+	if sync != nil {
+		dev := sync.Perangkat
+		m.PerangkatAsal = &dev
+	}
+	m.StatusData = models.StatusDataTersinkron
 	m.UsiaBulan = int16(usia)
 	m.BbKg = in.BbKg
 	m.TbCm = in.TbCm
@@ -299,4 +341,59 @@ func (s *PelayananService) PengukuranKader(pos string, pendaftaranID uuid.UUID) 
 		return nil, err
 	}
 	return m, nil
+}
+
+// cekVersiSync: aturan version delta sync (lihat CatatPengukuranSync).
+func (s *PelayananService) cekVersiSync(pendaftaranID uuid.UUID, lama *models.Pengukuran, sync *OpsiSync) error {
+	if sync.ID == uuid.Nil {
+		return validasi("id pengukuran dari HP wajib diisi")
+	}
+	if lama == nil {
+		// UUID sudah dipakai pengukuran kunjungan lain (termasuk yang terhapus): tolak.
+		if lain, err := s.repo.GetPengukuranID(sync.ID); err == nil && lain.PendaftaranID != pendaftaranID {
+			return validasi("id pengukuran sudah dipakai kunjungan lain")
+		} else if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		return nil
+	}
+	if lama.ID != sync.ID {
+		return ErrSinkron{Status: models.StatusDataKonflik,
+			Pesan: "pengukuran kunjungan ini sudah dicatat dari perangkat lain"}
+	}
+	samaHP := lama.PerangkatAsal != nil && *lama.PerangkatAsal == sync.Perangkat
+	switch {
+	case sync.Version == lama.Version+1:
+		return nil
+	case sync.Version == lama.Version && samaHP:
+		return nil // kirim ulang dari HP yang sama
+	default:
+		return ErrSinkron{Status: models.StatusDataKonflik,
+			Pesan: fmt.Sprintf("pengukuran sudah diubah pengguna lain (versi server %d, versi HP %d)", lama.Version, sync.Version)}
+	}
+}
+
+// tanggalJadwal: tanggal jadwal posyandu (format sama dengan hariIni).
+func tanggalJadwal(j *models.JadwalPosyandu) time.Time {
+	if j == nil || j.Tanggal.IsZero() {
+		return hariIni()
+	}
+	t := j.Tanggal
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+// samaIsiPengukuran: isi kiriman HP sama dengan data server (deteksi kirim ulang).
+func samaIsiPengukuran(m *models.Pengukuran, in PengukuranInput) bool {
+	samaPtr := func(a, b *float64) bool {
+		if a == nil || b == nil {
+			return a == nil && b == nil
+		}
+		return *a == *b
+	}
+	cara := strings.TrimSpace(in.CaraUkur)
+	return m.BbKg == in.BbKg && m.TbCm == in.TbCm &&
+		(cara == "" || cara == m.CaraUkur) &&
+		samaPtr(m.LingkarKepalaCm, in.LingkarKepalaCm) && samaPtr(m.LilaCm, in.LilaCm) &&
+		m.Keluhan == strings.TrimSpace(in.Keluhan) && m.SedangSakit == in.SedangSakit &&
+		m.AsiEksklusif == in.AsiEksklusif && m.Catatan == strings.TrimSpace(in.Catatan)
 }

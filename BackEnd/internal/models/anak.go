@@ -64,6 +64,7 @@ type Anak struct {
 	RiwayatDikonfirmasiOleh *uint      `gorm:"column:riwayat_dikonfirmasi_oleh" json:"riwayat_dikonfirmasi_oleh,omitempty"`
 	RiwayatDikonfirmasiPada *time.Time `gorm:"column:riwayat_dikonfirmasi_pada" json:"riwayat_dikonfirmasi_pada,omitempty"`
 
+	StatusData    string         `gorm:"column:status_data;size:20;not null;default:'tersinkron';index" json:"status_data"`
 	Version       int            `gorm:"column:version;default:1" json:"version"`
 	PerangkatAsal *uuid.UUID     `gorm:"column:perangkat_asal;type:char(36)" json:"perangkat_asal,omitempty"`
 	CreatedAt     time.Time      `json:"created_at"`

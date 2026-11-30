@@ -28,6 +28,7 @@ type Pengukuran struct {
 	Pendaftaran        *Pendaftaran   `gorm:"foreignKey:PendaftaranID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"-"`
 	Anak               *Anak          `gorm:"foreignKey:AnakID;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"-"`
 	DicatatOlehUser    *User          `gorm:"foreignKey:DicatatOleh;constraint:OnUpdate:CASCADE,OnDelete:RESTRICT" json:"-"`
+	StatusData         string         `gorm:"column:status_data;size:20;not null;default:'tersinkron';index" json:"status_data"`
 	Version            int            `gorm:"default:1;column:version" json:"version"`
 	PerangkatAsal      *uuid.UUID     `gorm:"type:char(36);column:perangkat_asal" json:"perangkat_asal,omitempty"`
 	CreatedAt          time.Time      `json:"created_at"`

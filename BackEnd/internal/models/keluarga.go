@@ -18,6 +18,7 @@ type Keluarga struct {
 	NoKontak      string         `gorm:"column:no_kontak;size:20" json:"no_kontak"`
 	TanpaAyah     bool           `gorm:"column:tanpa_ayah;default:false" json:"tanpa_ayah"`
 	Status        string         `gorm:"column:status;size:10;default:aktif" json:"status"`
+	StatusData    string         `gorm:"column:status_data;size:20;not null;default:'tersinkron';index" json:"status_data"`
 	Version       int            `gorm:"column:version;default:1" json:"version"`
 	PerangkatAsal *uuid.UUID     `gorm:"column:perangkat_asal;type:char(36)" json:"perangkat_asal,omitempty"`
 	CreatedAt     time.Time      `json:"created_at"`

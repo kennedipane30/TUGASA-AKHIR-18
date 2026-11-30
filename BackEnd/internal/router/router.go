@@ -89,9 +89,13 @@ func Setup(db *gorm.DB) *gin.Engine {
 	otpH := handler.NewOtpHandler(service.NewOtpService(
 		repository.NewOtpRepository(db), userRepo, service.NewAuthService(userRepo), service.NewWaService()))
 
+	// delta sync (offline-first): health, push antrean HP, pull perubahan
+	syncH := handler.NewSyncHandler(service.NewSyncService(repository.NewSyncRepository(db), pelayananSvc))
+
 	api := r.Group("/api/v1")
 	// log aktivitas: mencatat aksi semua role (POST/PUT/PATCH/DELETE yang berhasil)
 	api.Use(middleware.CatatLogAktivitas(logAktivitasRepo))
+	api.GET("/health", syncH.Health)         // publik, cek server sebelum sinkron (batas 3 detik)
 	api.GET("/posyandu", authH.ListPosyandu) // publik, untuk registrasi
 	api.POST("/auth/register", authH.Register)
 	api.POST("/auth/login", pinH.Login) // identitas + PIN 6 digit (semua role)
@@ -123,6 +127,8 @@ func Setup(db *gorm.DB) *gin.Engine {
 	protected.POST("/notifikasi/hapus-semua", notifH.HapusSemua) // ?sudah_dibaca=true: hanya yang sudah dibaca
 	protected.POST("/perangkat/token", notifH.SimpanToken)
 	protected.DELETE("/perangkat/token", notifH.HapusToken)
+	// delta sync: perubahan data posyandu sejak sinkron terakhir (?since=, jam server)
+	protected.GET("/sync/pull", middleware.RoleRequired("kader", "bidan"), syncH.Pull)
 
 	// sekretaris (satu akun per desa, hanya mengelola desanya sendiri)
 	sekretaris := protected.Group("/sekretaris", middleware.RoleRequired("sekretaris"))
@@ -156,6 +162,8 @@ func Setup(db *gorm.DB) *gin.Engine {
 	sekretaris.GET("/laporan-bulanan", laporanBulananH.Laporan)
 	// log aktivitas semua role di posyandu sekretaris
 	sekretaris.GET("/log-aktivitas", logAktivitasH.Daftar)
+	// kapan terakhir setiap HP melakukan sinkron
+	sekretaris.GET("/perangkat", syncH.Perangkat)
 
 	// orang tua (check-in dengan memindai QR tetap posyandu)
 	ortu := protected.Group("/", middleware.RoleRequired("orang_tua"))
@@ -193,6 +201,8 @@ func Setup(db *gorm.DB) *gin.Engine {
 	kader.GET("/jadwal/:id/antrean", pelayananH.AntreanKader)
 	kader.GET("/pendaftaran/:id/pengukuran", pelayananH.PengukuranKader)
 	kader.PUT("/pendaftaran/:id/pengukuran", pelayananH.CatatPengukuran)
+	// delta sync: kirim antrean pengukuran dari HP (maks. 20 data per paket)
+	kader.POST("/sync/push", syncH.Push)
 	// riwayat pemeriksaan: tanggal posyandu -> anak -> hasil pendataan
 	kader.GET("/riwayat/jadwal", pelayananH.KaderRiwayatJadwal)
 	kader.GET("/riwayat/jadwal/:id/anak", pelayananH.KaderRiwayatAnak)
