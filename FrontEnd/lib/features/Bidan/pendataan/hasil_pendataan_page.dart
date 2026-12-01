@@ -223,11 +223,24 @@ class _BidanHasilPendataanPageState extends State<BidanHasilPendataanPage> {
     _jam = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
+    // Sinkron berjalan otomatis (saat online kembali, dsb.): setiap kali selesai,
+    // antrean dimuat ulang agar status "belum terkirim" langsung berubah.
+    SinkronService.instance.status.addListener(_saatSinkron);
+  }
+
+  bool _sinkronBerjalan = false;
+
+  void _saatSinkron() {
+    final st = SinkronService.instance.status.value;
+    final selesai = _sinkronBerjalan && !st.berjalan;
+    _sinkronBerjalan = st.berjalan;
+    if (selesai && mounted) _muat();
   }
 
   @override
   void dispose() {
     _jam?.cancel();
+    SinkronService.instance.status.removeListener(_saatSinkron);
     super.dispose();
   }
 

@@ -92,6 +92,7 @@ class SinkronService {
   static const batasKirim = Duration(seconds: 5);
   static const batasTerimaPull = Duration(seconds: 30);
   static const jedaUlang = [
+    Duration(seconds: 10),
     Duration(seconds: 30),
     Duration(minutes: 1),
     Duration(minutes: 2),
@@ -134,9 +135,11 @@ class SinkronService {
 
     _pantauKoneksi = _koneksi.onConnectivityChanged.listen((hasil) {
       if (_adaJaringan(hasil)) {
-        // Begitu koneksi kembali, antrean dikirim tanpa menunggu jeda.
+        // Begitu koneksi kembali, antrean dikirim. Jeda 2 detik: jaringan HP
+        // yang baru tersambung biasanya belum langsung dapat dipakai.
         _percobaan = 0;
-        unawaited(sinkronSekarang());
+        _timerUlang?.cancel();
+        _timerUlang = Timer(const Duration(seconds: 2), () => unawaited(sinkronSekarang()));
       }
     });
     unawaited(sinkronSekarang());
@@ -219,15 +222,37 @@ class SinkronService {
     final akun = _AkunToken.dari(token);
     if (token == null || akun == null) return HasilSinkron.tidakLogin;
 
-    // Data lokal milik akun/posyandu lain: salinan server (termasuk salinan halaman
-    // lihat data) dibuang; data yang belum terkirim tidak dikirim dengan akun ini.
+    // Data belum terkirim dicatat per peran beserta pemiliknya. Satu HP boleh
+    // dipakai bergantian (mis. akun kader lalu akun bidan): data setiap peran
+    // dikirim oleh akun pemiliknya sendiri. Data peran ini milik akun lain
+    // (mis. kader lain) ditunda sampai akun pemiliknya masuk kembali.
+    final kunciPeran = '$_awalanPemilikPeran${akun.role}';
+    final pemilikPeran = await _db.bacaInfo(kunciPeran);
+    if (pemilikPeran != null &&
+        pemilikPeran != akun.pemilik &&
+        await _db.jumlahPendingPeran(akun.role) > 0) {
+      return HasilSinkron.ditunda;
+    }
+
+    // Akun/posyandu lain: salinan server (termasuk salinan halaman lihat data)
+    // dibuang; data yang belum terkirim tetap disimpan.
     final pemilik = await _db.bacaInfo(LocalDatabase.infoPosyandu);
     if (pemilik != null && pemilik != akun.pemilik) {
-      if (await _db.jumlahPending() > 0) return HasilSinkron.ditunda;
+      final simpanPeran = <String, String>{};
+      for (final p in const ['kader', 'bidan']) {
+        final v = await _db.bacaInfo('$_awalanPemilikPeran$p');
+        if (v != null) simpanPeran['$_awalanPemilikPeran$p'] = v;
+      }
       await _db.hapusSalinanServer();
       await CacheLokal.hapusSemuaFoto();
+      for (final e in simpanPeran.entries) {
+        await _db.simpanInfo(e.key, e.value);
+      }
     }
     await _db.simpanInfo(LocalDatabase.infoPosyandu, akun.pemilik);
+    if (akun.role == 'kader' || akun.role == 'bidan') {
+      await _db.simpanInfo(kunciPeran, akun.pemilik);
+    }
 
     // Hanya kader & bidan yang mengirim / mengambil data sinkron.
     if (akun.role != 'kader' && akun.role != 'bidan') return HasilSinkron.berhasil;
@@ -441,6 +466,8 @@ class SinkronService {
   }
 
   // ------------------------------------------------------------------ bantuan
+
+  static const _awalanPemilikPeran = 'pemilik_peran:';
 
   static bool _adaJaringan(List<ConnectivityResult> hasil) =>
       hasil.any((x) => x != ConnectivityResult.none);

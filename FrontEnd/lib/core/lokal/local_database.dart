@@ -844,6 +844,25 @@ class LocalDatabase extends _$LocalDatabase {
     return r.pending;
   }
 
+  /// Jumlah data belum terkirim milik satu peran: kader (pengukuran) atau
+  /// bidan (riwayat imunisasi awal, pemeriksaan, rujukan).
+  Future<int> jumlahPendingPeran(String peran) async {
+    final tabel = switch (peran) {
+      'kader' => ['pengukuran_lokal'],
+      'bidan' => ['riwayat_awal_lokal', 'pemeriksaan_lokal', 'rujukan_lokal'],
+      _ => <String>[],
+    };
+    var n = 0;
+    for (final t in tabel) {
+      final r = await customSelect(
+        'SELECT COUNT(*) AS n FROM $t WHERE status_data = ?',
+        variables: [Variable.withString(StatusLokal.pending)],
+      ).getSingle();
+      n += r.read<int>('n');
+    }
+    return n;
+  }
+
   // ------------------------------------------------------------------ hasil pull
 
   /// Terapkan isi GET /sync/pull. Data yang masih pending/gagal di HP tidak ditimpa.
