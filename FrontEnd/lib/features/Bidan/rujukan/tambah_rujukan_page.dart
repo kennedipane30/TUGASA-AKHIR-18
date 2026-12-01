@@ -8,7 +8,7 @@ import '../../../core/pages/rujukan/rujukan_detail_view.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../service/rujukan_service.dart';
 import 'detail_rujukan_page.dart';
-import 'rujukan_lokal.dart';
+import 'lokal/rujukan_lokal.dart';
 
 // ============================================================================
 // TAMBAH RUJUKAN - BIDAN

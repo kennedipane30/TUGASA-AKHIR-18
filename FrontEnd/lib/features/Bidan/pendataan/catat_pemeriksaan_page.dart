@@ -14,9 +14,9 @@ import '../../../service/kpsp_service.dart';
 import '../../OrangTua/pendaftaran/pendaftaran_page.dart' show RencanaAnakJadwal;
 import '../imunisasi/imunisasi_anak_page.dart';
 import '../imunisasi/imunisasi_lihat_body.dart' show tampilkanBuktiImunisasi;
-import '../../../core/lokal/foto_lokal.dart';
+import 'lokal/foto_lokal.dart';
 import '../../../core/lokal/local_database.dart' show LocalDatabase;
-import 'detail_bidan_lokal.dart';
+import 'lokal/detail_bidan_lokal.dart';
 
 part 'form_pemeriksaan.dart';
 part 'form_suplemen_page.dart';

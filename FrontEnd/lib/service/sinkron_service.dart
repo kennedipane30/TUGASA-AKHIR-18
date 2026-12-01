@@ -8,7 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../core/config/api_client.dart';
-import '../core/lokal/foto_lokal.dart';
+import '../features/Bidan/pendataan/lokal/foto_lokal.dart';
 import '../core/lokal/kunci_lokal.dart';
 import '../core/lokal/local_database.dart';
 import '../core/token_storage.dart';

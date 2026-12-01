@@ -17,7 +17,7 @@ import '../../auth/auth_provider.dart';
 import '../../OrangTua/pendaftaran/pendaftaran_page.dart';
 import '../../../service/sinkron_service.dart';
 import 'catat_pemeriksaan_page.dart';
-import 'detail_bidan_lokal.dart';
+import 'lokal/detail_bidan_lokal.dart';
 
 const _hijauHeader = Color(0xFF065F46);
 const _teksGelap = Color(0xFF1F2937);

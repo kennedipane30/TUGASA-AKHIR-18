@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import '../core/config/api_client.dart';
-import '../core/lokal/foto_lokal.dart';
+import '../features/Bidan/pendataan/lokal/foto_lokal.dart';
 import '../core/lokal/local_database.dart';
 
 // ============================================================================

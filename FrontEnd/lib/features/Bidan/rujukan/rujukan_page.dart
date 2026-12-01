@@ -11,7 +11,7 @@ import '../../../service/rujukan_service.dart';
 import '../../../service/sinkron_service.dart';
 import 'tambah_rujukan_page.dart';
 import 'detail_rujukan_page.dart';
-import 'rujukan_lokal.dart';
+import 'lokal/rujukan_lokal.dart';
 
 // ============================================================================
 // SURAT RUJUKAN - BIDAN

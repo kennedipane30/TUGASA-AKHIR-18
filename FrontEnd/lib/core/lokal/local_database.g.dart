@@ -4832,6 +4832,534 @@ class AnakRujukanLokalCompanion extends UpdateCompanion<AnakRujukanRow> {
   }
 }
 
+class $RiwayatAwalLokalTable extends RiwayatAwalLokal
+    with TableInfo<$RiwayatAwalLokalTable, RiwayatAwalRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RiwayatAwalLokalTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _anakIdMeta = const VerificationMeta('anakId');
+  @override
+  late final GeneratedColumn<String> anakId = GeneratedColumn<String>(
+    'anak_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isiJsonMeta = const VerificationMeta(
+    'isiJson',
+  );
+  @override
+  late final GeneratedColumn<String> isiJson = GeneratedColumn<String>(
+    'isi_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _statusDataMeta = const VerificationMeta(
+    'statusData',
+  );
+  @override
+  late final GeneratedColumn<String> statusData = GeneratedColumn<String>(
+    'status_data',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(StatusLokal.pending),
+  );
+  static const VerificationMeta _statusServerMeta = const VerificationMeta(
+    'statusServer',
+  );
+  @override
+  late final GeneratedColumn<String> statusServer = GeneratedColumn<String>(
+    'status_server',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pesanSyncMeta = const VerificationMeta(
+    'pesanSync',
+  );
+  @override
+  late final GeneratedColumn<String> pesanSync = GeneratedColumn<String>(
+    'pesan_sync',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dataServerJsonMeta = const VerificationMeta(
+    'dataServerJson',
+  );
+  @override
+  late final GeneratedColumn<String> dataServerJson = GeneratedColumn<String>(
+    'data_server_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _diubahLokalMeta = const VerificationMeta(
+    'diubahLokal',
+  );
+  @override
+  late final GeneratedColumn<int> diubahLokal = GeneratedColumn<int>(
+    'diubah_lokal',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    anakId,
+    isiJson,
+    statusData,
+    statusServer,
+    pesanSync,
+    dataServerJson,
+    diubahLokal,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'riwayat_awal_lokal';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RiwayatAwalRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('anak_id')) {
+      context.handle(
+        _anakIdMeta,
+        anakId.isAcceptableOrUnknown(data['anak_id']!, _anakIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_anakIdMeta);
+    }
+    if (data.containsKey('isi_json')) {
+      context.handle(
+        _isiJsonMeta,
+        isiJson.isAcceptableOrUnknown(data['isi_json']!, _isiJsonMeta),
+      );
+    }
+    if (data.containsKey('status_data')) {
+      context.handle(
+        _statusDataMeta,
+        statusData.isAcceptableOrUnknown(data['status_data']!, _statusDataMeta),
+      );
+    }
+    if (data.containsKey('status_server')) {
+      context.handle(
+        _statusServerMeta,
+        statusServer.isAcceptableOrUnknown(
+          data['status_server']!,
+          _statusServerMeta,
+        ),
+      );
+    }
+    if (data.containsKey('pesan_sync')) {
+      context.handle(
+        _pesanSyncMeta,
+        pesanSync.isAcceptableOrUnknown(data['pesan_sync']!, _pesanSyncMeta),
+      );
+    }
+    if (data.containsKey('data_server_json')) {
+      context.handle(
+        _dataServerJsonMeta,
+        dataServerJson.isAcceptableOrUnknown(
+          data['data_server_json']!,
+          _dataServerJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('diubah_lokal')) {
+      context.handle(
+        _diubahLokalMeta,
+        diubahLokal.isAcceptableOrUnknown(
+          data['diubah_lokal']!,
+          _diubahLokalMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_diubahLokalMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RiwayatAwalRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RiwayatAwalRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      anakId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}anak_id'],
+      )!,
+      isiJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}isi_json'],
+      )!,
+      statusData: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status_data'],
+      )!,
+      statusServer: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status_server'],
+      ),
+      pesanSync: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pesan_sync'],
+      ),
+      dataServerJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}data_server_json'],
+      ),
+      diubahLokal: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}diubah_lokal'],
+      )!,
+    );
+  }
+
+  @override
+  $RiwayatAwalLokalTable createAlias(String alias) {
+    return $RiwayatAwalLokalTable(attachedDatabase, alias);
+  }
+}
+
+class RiwayatAwalRow extends DataClass implements Insertable<RiwayatAwalRow> {
+  final String id;
+  final String anakId;
+  final String isiJson;
+  final String statusData;
+  final String? statusServer;
+  final String? pesanSync;
+  final String? dataServerJson;
+  final int diubahLokal;
+  const RiwayatAwalRow({
+    required this.id,
+    required this.anakId,
+    required this.isiJson,
+    required this.statusData,
+    this.statusServer,
+    this.pesanSync,
+    this.dataServerJson,
+    required this.diubahLokal,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['anak_id'] = Variable<String>(anakId);
+    map['isi_json'] = Variable<String>(isiJson);
+    map['status_data'] = Variable<String>(statusData);
+    if (!nullToAbsent || statusServer != null) {
+      map['status_server'] = Variable<String>(statusServer);
+    }
+    if (!nullToAbsent || pesanSync != null) {
+      map['pesan_sync'] = Variable<String>(pesanSync);
+    }
+    if (!nullToAbsent || dataServerJson != null) {
+      map['data_server_json'] = Variable<String>(dataServerJson);
+    }
+    map['diubah_lokal'] = Variable<int>(diubahLokal);
+    return map;
+  }
+
+  RiwayatAwalLokalCompanion toCompanion(bool nullToAbsent) {
+    return RiwayatAwalLokalCompanion(
+      id: Value(id),
+      anakId: Value(anakId),
+      isiJson: Value(isiJson),
+      statusData: Value(statusData),
+      statusServer: statusServer == null && nullToAbsent
+          ? const Value.absent()
+          : Value(statusServer),
+      pesanSync: pesanSync == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pesanSync),
+      dataServerJson: dataServerJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dataServerJson),
+      diubahLokal: Value(diubahLokal),
+    );
+  }
+
+  factory RiwayatAwalRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RiwayatAwalRow(
+      id: serializer.fromJson<String>(json['id']),
+      anakId: serializer.fromJson<String>(json['anakId']),
+      isiJson: serializer.fromJson<String>(json['isiJson']),
+      statusData: serializer.fromJson<String>(json['statusData']),
+      statusServer: serializer.fromJson<String?>(json['statusServer']),
+      pesanSync: serializer.fromJson<String?>(json['pesanSync']),
+      dataServerJson: serializer.fromJson<String?>(json['dataServerJson']),
+      diubahLokal: serializer.fromJson<int>(json['diubahLokal']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'anakId': serializer.toJson<String>(anakId),
+      'isiJson': serializer.toJson<String>(isiJson),
+      'statusData': serializer.toJson<String>(statusData),
+      'statusServer': serializer.toJson<String?>(statusServer),
+      'pesanSync': serializer.toJson<String?>(pesanSync),
+      'dataServerJson': serializer.toJson<String?>(dataServerJson),
+      'diubahLokal': serializer.toJson<int>(diubahLokal),
+    };
+  }
+
+  RiwayatAwalRow copyWith({
+    String? id,
+    String? anakId,
+    String? isiJson,
+    String? statusData,
+    Value<String?> statusServer = const Value.absent(),
+    Value<String?> pesanSync = const Value.absent(),
+    Value<String?> dataServerJson = const Value.absent(),
+    int? diubahLokal,
+  }) => RiwayatAwalRow(
+    id: id ?? this.id,
+    anakId: anakId ?? this.anakId,
+    isiJson: isiJson ?? this.isiJson,
+    statusData: statusData ?? this.statusData,
+    statusServer: statusServer.present ? statusServer.value : this.statusServer,
+    pesanSync: pesanSync.present ? pesanSync.value : this.pesanSync,
+    dataServerJson: dataServerJson.present
+        ? dataServerJson.value
+        : this.dataServerJson,
+    diubahLokal: diubahLokal ?? this.diubahLokal,
+  );
+  RiwayatAwalRow copyWithCompanion(RiwayatAwalLokalCompanion data) {
+    return RiwayatAwalRow(
+      id: data.id.present ? data.id.value : this.id,
+      anakId: data.anakId.present ? data.anakId.value : this.anakId,
+      isiJson: data.isiJson.present ? data.isiJson.value : this.isiJson,
+      statusData: data.statusData.present
+          ? data.statusData.value
+          : this.statusData,
+      statusServer: data.statusServer.present
+          ? data.statusServer.value
+          : this.statusServer,
+      pesanSync: data.pesanSync.present ? data.pesanSync.value : this.pesanSync,
+      dataServerJson: data.dataServerJson.present
+          ? data.dataServerJson.value
+          : this.dataServerJson,
+      diubahLokal: data.diubahLokal.present
+          ? data.diubahLokal.value
+          : this.diubahLokal,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RiwayatAwalRow(')
+          ..write('id: $id, ')
+          ..write('anakId: $anakId, ')
+          ..write('isiJson: $isiJson, ')
+          ..write('statusData: $statusData, ')
+          ..write('statusServer: $statusServer, ')
+          ..write('pesanSync: $pesanSync, ')
+          ..write('dataServerJson: $dataServerJson, ')
+          ..write('diubahLokal: $diubahLokal')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    anakId,
+    isiJson,
+    statusData,
+    statusServer,
+    pesanSync,
+    dataServerJson,
+    diubahLokal,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RiwayatAwalRow &&
+          other.id == this.id &&
+          other.anakId == this.anakId &&
+          other.isiJson == this.isiJson &&
+          other.statusData == this.statusData &&
+          other.statusServer == this.statusServer &&
+          other.pesanSync == this.pesanSync &&
+          other.dataServerJson == this.dataServerJson &&
+          other.diubahLokal == this.diubahLokal);
+}
+
+class RiwayatAwalLokalCompanion extends UpdateCompanion<RiwayatAwalRow> {
+  final Value<String> id;
+  final Value<String> anakId;
+  final Value<String> isiJson;
+  final Value<String> statusData;
+  final Value<String?> statusServer;
+  final Value<String?> pesanSync;
+  final Value<String?> dataServerJson;
+  final Value<int> diubahLokal;
+  final Value<int> rowid;
+  const RiwayatAwalLokalCompanion({
+    this.id = const Value.absent(),
+    this.anakId = const Value.absent(),
+    this.isiJson = const Value.absent(),
+    this.statusData = const Value.absent(),
+    this.statusServer = const Value.absent(),
+    this.pesanSync = const Value.absent(),
+    this.dataServerJson = const Value.absent(),
+    this.diubahLokal = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RiwayatAwalLokalCompanion.insert({
+    required String id,
+    required String anakId,
+    this.isiJson = const Value.absent(),
+    this.statusData = const Value.absent(),
+    this.statusServer = const Value.absent(),
+    this.pesanSync = const Value.absent(),
+    this.dataServerJson = const Value.absent(),
+    required int diubahLokal,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       anakId = Value(anakId),
+       diubahLokal = Value(diubahLokal);
+  static Insertable<RiwayatAwalRow> custom({
+    Expression<String>? id,
+    Expression<String>? anakId,
+    Expression<String>? isiJson,
+    Expression<String>? statusData,
+    Expression<String>? statusServer,
+    Expression<String>? pesanSync,
+    Expression<String>? dataServerJson,
+    Expression<int>? diubahLokal,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (anakId != null) 'anak_id': anakId,
+      if (isiJson != null) 'isi_json': isiJson,
+      if (statusData != null) 'status_data': statusData,
+      if (statusServer != null) 'status_server': statusServer,
+      if (pesanSync != null) 'pesan_sync': pesanSync,
+      if (dataServerJson != null) 'data_server_json': dataServerJson,
+      if (diubahLokal != null) 'diubah_lokal': diubahLokal,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RiwayatAwalLokalCompanion copyWith({
+    Value<String>? id,
+    Value<String>? anakId,
+    Value<String>? isiJson,
+    Value<String>? statusData,
+    Value<String?>? statusServer,
+    Value<String?>? pesanSync,
+    Value<String?>? dataServerJson,
+    Value<int>? diubahLokal,
+    Value<int>? rowid,
+  }) {
+    return RiwayatAwalLokalCompanion(
+      id: id ?? this.id,
+      anakId: anakId ?? this.anakId,
+      isiJson: isiJson ?? this.isiJson,
+      statusData: statusData ?? this.statusData,
+      statusServer: statusServer ?? this.statusServer,
+      pesanSync: pesanSync ?? this.pesanSync,
+      dataServerJson: dataServerJson ?? this.dataServerJson,
+      diubahLokal: diubahLokal ?? this.diubahLokal,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (anakId.present) {
+      map['anak_id'] = Variable<String>(anakId.value);
+    }
+    if (isiJson.present) {
+      map['isi_json'] = Variable<String>(isiJson.value);
+    }
+    if (statusData.present) {
+      map['status_data'] = Variable<String>(statusData.value);
+    }
+    if (statusServer.present) {
+      map['status_server'] = Variable<String>(statusServer.value);
+    }
+    if (pesanSync.present) {
+      map['pesan_sync'] = Variable<String>(pesanSync.value);
+    }
+    if (dataServerJson.present) {
+      map['data_server_json'] = Variable<String>(dataServerJson.value);
+    }
+    if (diubahLokal.present) {
+      map['diubah_lokal'] = Variable<int>(diubahLokal.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RiwayatAwalLokalCompanion(')
+          ..write('id: $id, ')
+          ..write('anakId: $anakId, ')
+          ..write('isiJson: $isiJson, ')
+          ..write('statusData: $statusData, ')
+          ..write('statusServer: $statusServer, ')
+          ..write('pesanSync: $pesanSync, ')
+          ..write('dataServerJson: $dataServerJson, ')
+          ..write('diubahLokal: $diubahLokal, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $InfoSinkronTable extends InfoSinkron
     with TableInfo<$InfoSinkronTable, InfoSinkronRow> {
   @override
@@ -5058,6 +5586,9 @@ abstract class _$LocalDatabase extends GeneratedDatabase {
   late final $AnakRujukanLokalTable anakRujukanLokal = $AnakRujukanLokalTable(
     this,
   );
+  late final $RiwayatAwalLokalTable riwayatAwalLokal = $RiwayatAwalLokalTable(
+    this,
+  );
   late final $InfoSinkronTable infoSinkron = $InfoSinkronTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -5071,6 +5602,7 @@ abstract class _$LocalDatabase extends GeneratedDatabase {
     pemeriksaanLokal,
     rujukanLokal,
     anakRujukanLokal,
+    riwayatAwalLokal,
     infoSinkron,
   ];
 }
@@ -7486,6 +8018,286 @@ typedef $$AnakRujukanLokalTableProcessedTableManager =
       AnakRujukanRow,
       PrefetchHooks Function()
     >;
+typedef $$RiwayatAwalLokalTableCreateCompanionBuilder =
+    RiwayatAwalLokalCompanion Function({
+      required String id,
+      required String anakId,
+      Value<String> isiJson,
+      Value<String> statusData,
+      Value<String?> statusServer,
+      Value<String?> pesanSync,
+      Value<String?> dataServerJson,
+      required int diubahLokal,
+      Value<int> rowid,
+    });
+typedef $$RiwayatAwalLokalTableUpdateCompanionBuilder =
+    RiwayatAwalLokalCompanion Function({
+      Value<String> id,
+      Value<String> anakId,
+      Value<String> isiJson,
+      Value<String> statusData,
+      Value<String?> statusServer,
+      Value<String?> pesanSync,
+      Value<String?> dataServerJson,
+      Value<int> diubahLokal,
+      Value<int> rowid,
+    });
+
+class $$RiwayatAwalLokalTableFilterComposer
+    extends Composer<_$LocalDatabase, $RiwayatAwalLokalTable> {
+  $$RiwayatAwalLokalTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get anakId => $composableBuilder(
+    column: $table.anakId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get isiJson => $composableBuilder(
+    column: $table.isiJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get statusData => $composableBuilder(
+    column: $table.statusData,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get statusServer => $composableBuilder(
+    column: $table.statusServer,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pesanSync => $composableBuilder(
+    column: $table.pesanSync,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dataServerJson => $composableBuilder(
+    column: $table.dataServerJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get diubahLokal => $composableBuilder(
+    column: $table.diubahLokal,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RiwayatAwalLokalTableOrderingComposer
+    extends Composer<_$LocalDatabase, $RiwayatAwalLokalTable> {
+  $$RiwayatAwalLokalTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get anakId => $composableBuilder(
+    column: $table.anakId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get isiJson => $composableBuilder(
+    column: $table.isiJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get statusData => $composableBuilder(
+    column: $table.statusData,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get statusServer => $composableBuilder(
+    column: $table.statusServer,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pesanSync => $composableBuilder(
+    column: $table.pesanSync,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dataServerJson => $composableBuilder(
+    column: $table.dataServerJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get diubahLokal => $composableBuilder(
+    column: $table.diubahLokal,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RiwayatAwalLokalTableAnnotationComposer
+    extends Composer<_$LocalDatabase, $RiwayatAwalLokalTable> {
+  $$RiwayatAwalLokalTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get anakId =>
+      $composableBuilder(column: $table.anakId, builder: (column) => column);
+
+  GeneratedColumn<String> get isiJson =>
+      $composableBuilder(column: $table.isiJson, builder: (column) => column);
+
+  GeneratedColumn<String> get statusData => $composableBuilder(
+    column: $table.statusData,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get statusServer => $composableBuilder(
+    column: $table.statusServer,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get pesanSync =>
+      $composableBuilder(column: $table.pesanSync, builder: (column) => column);
+
+  GeneratedColumn<String> get dataServerJson => $composableBuilder(
+    column: $table.dataServerJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get diubahLokal => $composableBuilder(
+    column: $table.diubahLokal,
+    builder: (column) => column,
+  );
+}
+
+class $$RiwayatAwalLokalTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDatabase,
+          $RiwayatAwalLokalTable,
+          RiwayatAwalRow,
+          $$RiwayatAwalLokalTableFilterComposer,
+          $$RiwayatAwalLokalTableOrderingComposer,
+          $$RiwayatAwalLokalTableAnnotationComposer,
+          $$RiwayatAwalLokalTableCreateCompanionBuilder,
+          $$RiwayatAwalLokalTableUpdateCompanionBuilder,
+          (
+            RiwayatAwalRow,
+            BaseReferences<
+              _$LocalDatabase,
+              $RiwayatAwalLokalTable,
+              RiwayatAwalRow
+            >,
+          ),
+          RiwayatAwalRow,
+          PrefetchHooks Function()
+        > {
+  $$RiwayatAwalLokalTableTableManager(
+    _$LocalDatabase db,
+    $RiwayatAwalLokalTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RiwayatAwalLokalTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RiwayatAwalLokalTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RiwayatAwalLokalTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> anakId = const Value.absent(),
+                Value<String> isiJson = const Value.absent(),
+                Value<String> statusData = const Value.absent(),
+                Value<String?> statusServer = const Value.absent(),
+                Value<String?> pesanSync = const Value.absent(),
+                Value<String?> dataServerJson = const Value.absent(),
+                Value<int> diubahLokal = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RiwayatAwalLokalCompanion(
+                id: id,
+                anakId: anakId,
+                isiJson: isiJson,
+                statusData: statusData,
+                statusServer: statusServer,
+                pesanSync: pesanSync,
+                dataServerJson: dataServerJson,
+                diubahLokal: diubahLokal,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String anakId,
+                Value<String> isiJson = const Value.absent(),
+                Value<String> statusData = const Value.absent(),
+                Value<String?> statusServer = const Value.absent(),
+                Value<String?> pesanSync = const Value.absent(),
+                Value<String?> dataServerJson = const Value.absent(),
+                required int diubahLokal,
+                Value<int> rowid = const Value.absent(),
+              }) => RiwayatAwalLokalCompanion.insert(
+                id: id,
+                anakId: anakId,
+                isiJson: isiJson,
+                statusData: statusData,
+                statusServer: statusServer,
+                pesanSync: pesanSync,
+                dataServerJson: dataServerJson,
+                diubahLokal: diubahLokal,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$RiwayatAwalLokalTable, RiwayatAwalRow>(table),
+                  BaseReferences<
+                    _$LocalDatabase,
+                    $RiwayatAwalLokalTable,
+                    RiwayatAwalRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RiwayatAwalLokalTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDatabase,
+      $RiwayatAwalLokalTable,
+      RiwayatAwalRow,
+      $$RiwayatAwalLokalTableFilterComposer,
+      $$RiwayatAwalLokalTableOrderingComposer,
+      $$RiwayatAwalLokalTableAnnotationComposer,
+      $$RiwayatAwalLokalTableCreateCompanionBuilder,
+      $$RiwayatAwalLokalTableUpdateCompanionBuilder,
+      (
+        RiwayatAwalRow,
+        BaseReferences<_$LocalDatabase, $RiwayatAwalLokalTable, RiwayatAwalRow>,
+      ),
+      RiwayatAwalRow,
+      PrefetchHooks Function()
+    >;
 typedef $$InfoSinkronTableCreateCompanionBuilder =
     InfoSinkronCompanion Function({
       required String kunci,
@@ -7656,6 +8468,8 @@ class $LocalDatabaseManager {
       $$RujukanLokalTableTableManager(_db, _db.rujukanLokal);
   $$AnakRujukanLokalTableTableManager get anakRujukanLokal =>
       $$AnakRujukanLokalTableTableManager(_db, _db.anakRujukanLokal);
+  $$RiwayatAwalLokalTableTableManager get riwayatAwalLokal =>
+      $$RiwayatAwalLokalTableTableManager(_db, _db.riwayatAwalLokal);
   $$InfoSinkronTableTableManager get infoSinkron =>
       $$InfoSinkronTableTableManager(_db, _db.infoSinkron);
 }

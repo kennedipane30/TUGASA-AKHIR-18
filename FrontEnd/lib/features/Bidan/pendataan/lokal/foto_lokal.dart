@@ -5,7 +5,7 @@ import 'package:uuid/uuid.dart';
 
 /// Foto bukti yang diambil saat offline.
 ///
-/// Foto disimpan di folder aplikasi HP dan diberi nama "lokal:<uuid>.<ext>".
+/// Foto disimpan di folder aplikasi HP dan diberi nama `lokal:<uuid>.<ext>`.
 /// Nama ini dipakai sementara di isian bidan (foto_bukti). Saat sinkron, foto
 /// diunggah ke server lebih dulu, lalu nama lokal di isian diganti nama file
 /// dari server sebelum data dikirim.

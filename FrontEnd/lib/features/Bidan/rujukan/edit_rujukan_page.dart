@@ -5,7 +5,7 @@ import '../../../core/pages/rekap/rekap_posyandu_page.dart';
 import '../../../core/pages/rujukan/rujukan_detail_view.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../service/rujukan_service.dart';
-import 'rujukan_lokal.dart';
+import 'lokal/rujukan_lokal.dart';
 import 'tambah_rujukan_page.dart';
 
 // ============================================================================

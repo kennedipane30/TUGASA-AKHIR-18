@@ -11,7 +11,7 @@ import '../../../service/rujukan_service.dart';
 import '../../../service/sinkron_service.dart';
 import '../../auth/auth_provider.dart';
 import 'edit_rujukan_page.dart';
-import 'rujukan_lokal.dart';
+import 'lokal/rujukan_lokal.dart';
 
 // ============================================================================
 // DETAIL RUJUKAN - BIDAN
