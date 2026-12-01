@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../theme/app_colors.dart';
 import '../pages/notifikasi/notifikasi_page.dart';
 import '../../service/notifikasi_service.dart';
+import 'lencana_koneksi.dart';
 
 // ---------------------------------------------------------------------------
 // Fungsi bantu
@@ -854,22 +855,30 @@ class HomeShell extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (sapaan.isNotEmpty)
-              Padding(
-                // Jarak dari baris atas yang diam ke sapaan.
-                padding: const EdgeInsets.fromLTRB(16, 22, 16, 14),
-                child: Text(
-                  'Hi, $sapaan',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 21,
-                    height: 1.2,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
+            // Sapaan dan status koneksi (Online / Offline).
+            Padding(
+              // Jarak dari baris atas yang diam ke sapaan.
+              padding: const EdgeInsets.fromLTRB(16, 22, 16, 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      sapaan.isNotEmpty ? 'Hi, $sapaan' : '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 21,
+                        height: 1.2,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  LencanaKoneksi(tampilkanSinkron: peran == 'Kader' || peran == 'Bidan'),
+                ],
               ),
+            ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(
