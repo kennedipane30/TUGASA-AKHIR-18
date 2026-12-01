@@ -42,6 +42,8 @@ func nomorBentrok(err error) bool {
 func (r *RujukanRepository) Buat(m *models.Rujukan) error {
 	awal := time.Date(m.Tanggal.Year(), m.Tanggal.Month(), 1, 0, 0, 0, 0, time.UTC)
 	akhir := awal.AddDate(0, 1, 0)
+	// ID dari HP (delta sync) dipertahankan; kosong = dibuat otomatis (BeforeCreate).
+	id := m.ID
 	var err error
 	for coba := 0; coba < 5; coba++ {
 		var n int64
@@ -53,7 +55,7 @@ func (r *RujukanRepository) Buat(m *models.Rujukan) error {
 		}
 		m.Nomor = fmt.Sprintf("RJK/%s/%04d/%02d/%03d", kodePosyanduRujukan(m.Posyandu),
 			awal.Year(), int(awal.Month()), int(n)+1+coba)
-		m.ID = uuid.Nil
+		m.ID = id
 		err = r.db.Create(m).Error
 		if !nomorBentrok(err) {
 			return err
@@ -66,6 +68,13 @@ func (r *RujukanRepository) Simpan(m *models.Rujukan) error { return r.db.Save(m
 
 // Hapus: hapus rujukan (soft delete; nomor surat tidak dipakai ulang).
 func (r *RujukanRepository) Hapus(m *models.Rujukan) error { return r.db.Delete(m).Error }
+
+// GetSemua: rujukan berdasarkan id termasuk yang sudah dihapus (untuk delta sync).
+func (r *RujukanRepository) GetSemua(id uuid.UUID) (*models.Rujukan, error) {
+	var m models.Rujukan
+	err := r.db.Unscoped().First(&m, "id = ?", id).Error
+	return &m, err
+}
 
 func (r *RujukanRepository) Get(id uuid.UUID) (*models.Rujukan, error) {
 	var m models.Rujukan

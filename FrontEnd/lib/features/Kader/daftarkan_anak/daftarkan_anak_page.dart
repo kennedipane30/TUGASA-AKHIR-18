@@ -4,8 +4,10 @@ import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/api_client.dart';
+import '../../../service/sinkron_service.dart';
 import '../keluarga/keluarga.dart';
 import '../keluarga/tambah_keluarga_page.dart';
+import '../pendataan/pendataan_page.dart' show KaderPendataanPage;
 import '../../../core/theme/app_colors.dart';
 
 // ============================================================================
@@ -13,8 +15,10 @@ import '../../../core/theme/app_colors.dart';
 //   - hanya saat ada sesi posyandu hari ini
 //   - cari nama anak atau nama orang tua
 //   - "Daftarkan" hanya untuk anak yang belum terdaftar
-//   - anak yang sudah terdaftar / sudah check-in tidak dapat didaftarkan lagi
-//   - pendaftaran kader langsung check-in dan mendapat nomor antrean
+//   - anak yang sudah check-in tidak dapat didaftarkan lagi
+//   - anak yang sudah terdaftar online langsung di-check-in oleh kader
+//   - pendaftaran kader langsung check-in dan mendapat nomor antrean, sehingga
+//     anak langsung muncul di antrean pendataan kader & bidan
 // ============================================================================
 
 const _namaBulan = [
@@ -52,6 +56,9 @@ class AnakSesi {
         nomorAntrean: (j['nomor_antrean'] as num?)?.toInt(),
         bolehDaftar: j['boleh_daftar'] == true,
       );
+
+  /// Sudah daftar online tetapi belum check-in: kader cukup meng-check-in-kan.
+  bool get perluCheckin => status == 'terdaftar';
 }
 
 class _Sesi {
@@ -232,8 +239,8 @@ class _DaftarkanAnakPageState extends State<DaftarkanAnakPage> {
       context: context,
       builder: (c) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Daftarkan anak?',
-            style: TextStyle(fontWeight: FontWeight.w700, color: kkTeksGelap)),
+        title: Text(a.perluCheckin ? 'Check-in anak?' : 'Daftarkan anak?',
+            style: const TextStyle(fontWeight: FontWeight.w700, color: kkTeksGelap)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,10 +249,13 @@ class _DaftarkanAnakPageState extends State<DaftarkanAnakPage> {
             _baris('Ibu', a.namaIbu, lebar: 70),
             _baris('Usia', a.usia, lebar: 70),
             const SizedBox(height: 6),
-            const Text(
-              'Anak akan didaftarkan pada sesi posyandu hari ini, langsung check-in, '
-              'dan mendapat nomor antrean.',
-              style: TextStyle(fontSize: 15, color: kkTeksAbu, height: 1.4),
+            Text(
+              a.perluCheckin
+                  ? 'Anak sudah terdaftar (${_nomor(a.nomorAntrean)}). Anak akan langsung '
+                      'check-in dan masuk antrean pendataan.'
+                  : 'Anak akan didaftarkan pada sesi posyandu hari ini, langsung check-in, '
+                      'mendapat nomor antrean, dan masuk antrean pendataan.',
+              style: const TextStyle(fontSize: 15, color: kkTeksAbu, height: 1.4),
             ),
           ],
         ),
@@ -281,7 +291,7 @@ class _DaftarkanAnakPageState extends State<DaftarkanAnakPage> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                     ),
-                    child: const Text('Daftarkan'),
+                    child: Text(a.perluCheckin ? 'Check-in' : 'Daftarkan'),
                   ),
                 ),
               ),
@@ -293,16 +303,82 @@ class _DaftarkanAnakPageState extends State<DaftarkanAnakPage> {
     if (ya != true || !mounted) return;
 
     setState(() => _sedangDaftar = a.anakId);
+    int? nomor;
+    var berhasil = false;
     try {
-      final n = await _Api.daftarkan(a.anakId);
-      if (!mounted) return;
-      kkSnack(context, '${a.nama} terdaftar · nomor antrean ${_nomor(n)}');
+      nomor = await _Api.daftarkan(a.anakId);
+      berhasil = true;
+      // Simpan antrean terbaru ke HP agar anak ini tetap dapat didata saat offline.
+      unawaited(SinkronService.instance.sinkronSekarang());
     } catch (e) {
       if (mounted) kkSnack(context, kkPesanError(e));
     } finally {
       if (mounted) setState(() => _sedangDaftar = null);
     }
     await _muat();
+    if (berhasil && mounted) await _tawarkanPendataan(a, nomor);
+  }
+
+  /// Anak sudah check-in & masuk antrean pendataan: tawarkan langsung mengukur.
+  Future<void> _tawarkanPendataan(AnakSesi a, int? nomor) async {
+    final buka = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Berhasil check-in',
+            style: TextStyle(fontWeight: FontWeight.w700, color: kkTeksGelap)),
+        content: Text(
+          '${a.nama} sudah check-in dengan nomor antrean ${_nomor(nomor)} dan masuk '
+          'antrean pendataan kader & bidan.',
+          style: const TextStyle(fontSize: 15.5, height: 1.4),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        actions: [
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 46,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(c, false),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _hijauTua,
+                      side: const BorderSide(color: _hijauTua, width: 1.4),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    ),
+                    child: const Text('Daftarkan lagi'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: 46,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(c, true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _hijauTua,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    ),
+                    child: const Text('Ke Pendataan'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (buka != true || !mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const KaderPendataanPage()),
+    );
+    if (mounted) _muat();
   }
 
   Future<void> _tambahAkun() async {
@@ -478,8 +554,8 @@ class _DaftarkanAnakPageState extends State<DaftarkanAnakPage> {
                                     child: CircularProgressIndicator(
                                         strokeWidth: 2.2, color: Colors.white),
                                   )
-                                : const Text('Daftarkan',
-                                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                                : Text(a.perluCheckin ? 'Check-in' : 'Daftarkan',
+                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                           ),
                         )
                       : _teksTerdaftar(a),

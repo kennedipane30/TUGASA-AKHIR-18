@@ -5,13 +5,15 @@ import '../../../core/pages/rekap/rekap_posyandu_page.dart';
 import '../../../core/pages/rujukan/rujukan_detail_view.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../service/rujukan_service.dart';
+import 'rujukan_lokal.dart';
 import 'tambah_rujukan_page.dart';
 
 // ============================================================================
 // EDIT RUJUKAN - BIDAN
 // Memperbaiki keluhan, diagnosis, tindakan, dan tujuan selama rujukan masih
-// aktif. Anak, nomor, dan tanggal surat tetap. Hasil dikembalikan lewat
-// Navigator.pop(context, RujukanDetail).
+// aktif. Anak, nomor, dan tanggal surat tetap. Disimpan di HP lebih dulu lalu
+// dikirim otomatis saat online. Mengembalikan true lewat Navigator.pop bila
+// tersimpan.
 // ============================================================================
 
 class EditRujukanPage extends StatefulWidget {
@@ -24,7 +26,6 @@ class EditRujukanPage extends StatefulWidget {
 }
 
 class _EditRujukanPageState extends State<EditRujukanPage> {
-  final _svc = const RujukanService();
   final _formKey = GlobalKey<FormState>();
   late final _keluhan = TextEditingController(text: widget.rujukan.keluhan);
   late final _diagnosis = TextEditingController(text: widget.rujukan.diagnosis);
@@ -53,17 +54,17 @@ class _EditRujukanPageState extends State<EditRujukanPage> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _menyimpan = true);
     try {
-      final r = await _svc.ubah(
-        widget.rujukan.id,
+      await ubahRujukanLokal(
+        widget.rujukan,
         keluhan: _keluhan.text.trim(),
         diagnosis: _diagnosis.text.trim(),
         tindakan: _tindakan.text.trim(),
         tujuan: _tujuan.text.trim(),
       );
       if (!mounted) return;
-      Navigator.pop(context, r);
+      Navigator.pop(context, true);
     } catch (e) {
-      _snack(e.toString().replaceFirst('Exception: ', ''));
+      _snack(e is StateError ? e.message : e.toString().replaceFirst('Exception: ', ''));
       if (mounted) setState(() => _menyimpan = false);
     }
   }
@@ -94,7 +95,7 @@ class _EditRujukanPageState extends State<EditRujukanPage> {
                       trailing: ChipStatusRujukan(r.status),
                       child: Column(
                         children: daftarBarisRujukan([
-                          ('Nomor', r.nomor),
+                          ('Nomor', r.nomorTampil),
                           ('Tanggal', tglRujukan(r.tanggal)),
                           ('Anak', r.dataAnak.nama),
                         ]),
@@ -105,7 +106,8 @@ class _EditRujukanPageState extends State<EditRujukanPage> {
                     const Padding(
                       padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
                       child: Text(
-                        'Setelah disimpan, orang tua mendapat pemberitahuan untuk mengunduh ulang surat rujukan.',
+                        'Perubahan disimpan di HP dan dikirim otomatis saat online. Setelah terkirim, '
+                        'orang tua mendapat pemberitahuan untuk mengunduh ulang surat rujukan.',
                         style: TextStyle(fontSize: 13.5, color: redupRujukan),
                       ),
                     ),

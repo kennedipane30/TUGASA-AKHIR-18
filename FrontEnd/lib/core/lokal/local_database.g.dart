@@ -3530,6 +3530,1308 @@ class PemeriksaanLokalCompanion extends UpdateCompanion<PemeriksaanRow> {
   }
 }
 
+class $RujukanLokalTable extends RujukanLokal
+    with TableInfo<$RujukanLokalTable, RujukanRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RujukanLokalTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _anakIdMeta = const VerificationMeta('anakId');
+  @override
+  late final GeneratedColumn<String> anakId = GeneratedColumn<String>(
+    'anak_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _namaAnakMeta = const VerificationMeta(
+    'namaAnak',
+  );
+  @override
+  late final GeneratedColumn<String> namaAnak = GeneratedColumn<String>(
+    'nama_anak',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _nomorMeta = const VerificationMeta('nomor');
+  @override
+  late final GeneratedColumn<String> nomor = GeneratedColumn<String>(
+    'nomor',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _tanggalMeta = const VerificationMeta(
+    'tanggal',
+  );
+  @override
+  late final GeneratedColumn<String> tanggal = GeneratedColumn<String>(
+    'tanggal',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _posyanduMeta = const VerificationMeta(
+    'posyandu',
+  );
+  @override
+  late final GeneratedColumn<String> posyandu = GeneratedColumn<String>(
+    'posyandu',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(StatusRujukan.dirujuk),
+  );
+  static const VerificationMeta _keluhanMeta = const VerificationMeta(
+    'keluhan',
+  );
+  @override
+  late final GeneratedColumn<String> keluhan = GeneratedColumn<String>(
+    'keluhan',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _diagnosisMeta = const VerificationMeta(
+    'diagnosis',
+  );
+  @override
+  late final GeneratedColumn<String> diagnosis = GeneratedColumn<String>(
+    'diagnosis',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _tindakanMeta = const VerificationMeta(
+    'tindakan',
+  );
+  @override
+  late final GeneratedColumn<String> tindakan = GeneratedColumn<String>(
+    'tindakan',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _tujuanMeta = const VerificationMeta('tujuan');
+  @override
+  late final GeneratedColumn<String> tujuan = GeneratedColumn<String>(
+    'tujuan',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _detailServerJsonMeta = const VerificationMeta(
+    'detailServerJson',
+  );
+  @override
+  late final GeneratedColumn<String> detailServerJson = GeneratedColumn<String>(
+    'detail_server_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _statusDataMeta = const VerificationMeta(
+    'statusData',
+  );
+  @override
+  late final GeneratedColumn<String> statusData = GeneratedColumn<String>(
+    'status_data',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(StatusLokal.pending),
+  );
+  static const VerificationMeta _statusServerMeta = const VerificationMeta(
+    'statusServer',
+  );
+  @override
+  late final GeneratedColumn<String> statusServer = GeneratedColumn<String>(
+    'status_server',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pesanSyncMeta = const VerificationMeta(
+    'pesanSync',
+  );
+  @override
+  late final GeneratedColumn<String> pesanSync = GeneratedColumn<String>(
+    'pesan_sync',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dataServerJsonMeta = const VerificationMeta(
+    'dataServerJson',
+  );
+  @override
+  late final GeneratedColumn<String> dataServerJson = GeneratedColumn<String>(
+    'data_server_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _diubahLokalMeta = const VerificationMeta(
+    'diubahLokal',
+  );
+  @override
+  late final GeneratedColumn<int> diubahLokal = GeneratedColumn<int>(
+    'diubah_lokal',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<String> updatedAt = GeneratedColumn<String>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    anakId,
+    namaAnak,
+    nomor,
+    tanggal,
+    posyandu,
+    status,
+    keluhan,
+    diagnosis,
+    tindakan,
+    tujuan,
+    detailServerJson,
+    version,
+    statusData,
+    statusServer,
+    pesanSync,
+    dataServerJson,
+    diubahLokal,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'rujukan_lokal';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RujukanRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('anak_id')) {
+      context.handle(
+        _anakIdMeta,
+        anakId.isAcceptableOrUnknown(data['anak_id']!, _anakIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_anakIdMeta);
+    }
+    if (data.containsKey('nama_anak')) {
+      context.handle(
+        _namaAnakMeta,
+        namaAnak.isAcceptableOrUnknown(data['nama_anak']!, _namaAnakMeta),
+      );
+    }
+    if (data.containsKey('nomor')) {
+      context.handle(
+        _nomorMeta,
+        nomor.isAcceptableOrUnknown(data['nomor']!, _nomorMeta),
+      );
+    }
+    if (data.containsKey('tanggal')) {
+      context.handle(
+        _tanggalMeta,
+        tanggal.isAcceptableOrUnknown(data['tanggal']!, _tanggalMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_tanggalMeta);
+    }
+    if (data.containsKey('posyandu')) {
+      context.handle(
+        _posyanduMeta,
+        posyandu.isAcceptableOrUnknown(data['posyandu']!, _posyanduMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('keluhan')) {
+      context.handle(
+        _keluhanMeta,
+        keluhan.isAcceptableOrUnknown(data['keluhan']!, _keluhanMeta),
+      );
+    }
+    if (data.containsKey('diagnosis')) {
+      context.handle(
+        _diagnosisMeta,
+        diagnosis.isAcceptableOrUnknown(data['diagnosis']!, _diagnosisMeta),
+      );
+    }
+    if (data.containsKey('tindakan')) {
+      context.handle(
+        _tindakanMeta,
+        tindakan.isAcceptableOrUnknown(data['tindakan']!, _tindakanMeta),
+      );
+    }
+    if (data.containsKey('tujuan')) {
+      context.handle(
+        _tujuanMeta,
+        tujuan.isAcceptableOrUnknown(data['tujuan']!, _tujuanMeta),
+      );
+    }
+    if (data.containsKey('detail_server_json')) {
+      context.handle(
+        _detailServerJsonMeta,
+        detailServerJson.isAcceptableOrUnknown(
+          data['detail_server_json']!,
+          _detailServerJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    if (data.containsKey('status_data')) {
+      context.handle(
+        _statusDataMeta,
+        statusData.isAcceptableOrUnknown(data['status_data']!, _statusDataMeta),
+      );
+    }
+    if (data.containsKey('status_server')) {
+      context.handle(
+        _statusServerMeta,
+        statusServer.isAcceptableOrUnknown(
+          data['status_server']!,
+          _statusServerMeta,
+        ),
+      );
+    }
+    if (data.containsKey('pesan_sync')) {
+      context.handle(
+        _pesanSyncMeta,
+        pesanSync.isAcceptableOrUnknown(data['pesan_sync']!, _pesanSyncMeta),
+      );
+    }
+    if (data.containsKey('data_server_json')) {
+      context.handle(
+        _dataServerJsonMeta,
+        dataServerJson.isAcceptableOrUnknown(
+          data['data_server_json']!,
+          _dataServerJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('diubah_lokal')) {
+      context.handle(
+        _diubahLokalMeta,
+        diubahLokal.isAcceptableOrUnknown(
+          data['diubah_lokal']!,
+          _diubahLokalMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_diubahLokalMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RujukanRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RujukanRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      anakId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}anak_id'],
+      )!,
+      namaAnak: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}nama_anak'],
+      )!,
+      nomor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}nomor'],
+      )!,
+      tanggal: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tanggal'],
+      )!,
+      posyandu: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}posyandu'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      keluhan: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}keluhan'],
+      )!,
+      diagnosis: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}diagnosis'],
+      )!,
+      tindakan: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tindakan'],
+      )!,
+      tujuan: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tujuan'],
+      )!,
+      detailServerJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}detail_server_json'],
+      ),
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      statusData: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status_data'],
+      )!,
+      statusServer: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status_server'],
+      ),
+      pesanSync: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pesan_sync'],
+      ),
+      dataServerJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}data_server_json'],
+      ),
+      diubahLokal: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}diubah_lokal'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $RujukanLokalTable createAlias(String alias) {
+    return $RujukanLokalTable(attachedDatabase, alias);
+  }
+}
+
+class RujukanRow extends DataClass implements Insertable<RujukanRow> {
+  final String id;
+  final String anakId;
+  final String namaAnak;
+  final String nomor;
+  final String tanggal;
+  final String posyandu;
+  final String status;
+  final String keluhan;
+  final String diagnosis;
+  final String tindakan;
+  final String tujuan;
+  final String? detailServerJson;
+  final int version;
+  final String statusData;
+  final String? statusServer;
+  final String? pesanSync;
+  final String? dataServerJson;
+  final int diubahLokal;
+  final String updatedAt;
+  const RujukanRow({
+    required this.id,
+    required this.anakId,
+    required this.namaAnak,
+    required this.nomor,
+    required this.tanggal,
+    required this.posyandu,
+    required this.status,
+    required this.keluhan,
+    required this.diagnosis,
+    required this.tindakan,
+    required this.tujuan,
+    this.detailServerJson,
+    required this.version,
+    required this.statusData,
+    this.statusServer,
+    this.pesanSync,
+    this.dataServerJson,
+    required this.diubahLokal,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['anak_id'] = Variable<String>(anakId);
+    map['nama_anak'] = Variable<String>(namaAnak);
+    map['nomor'] = Variable<String>(nomor);
+    map['tanggal'] = Variable<String>(tanggal);
+    map['posyandu'] = Variable<String>(posyandu);
+    map['status'] = Variable<String>(status);
+    map['keluhan'] = Variable<String>(keluhan);
+    map['diagnosis'] = Variable<String>(diagnosis);
+    map['tindakan'] = Variable<String>(tindakan);
+    map['tujuan'] = Variable<String>(tujuan);
+    if (!nullToAbsent || detailServerJson != null) {
+      map['detail_server_json'] = Variable<String>(detailServerJson);
+    }
+    map['version'] = Variable<int>(version);
+    map['status_data'] = Variable<String>(statusData);
+    if (!nullToAbsent || statusServer != null) {
+      map['status_server'] = Variable<String>(statusServer);
+    }
+    if (!nullToAbsent || pesanSync != null) {
+      map['pesan_sync'] = Variable<String>(pesanSync);
+    }
+    if (!nullToAbsent || dataServerJson != null) {
+      map['data_server_json'] = Variable<String>(dataServerJson);
+    }
+    map['diubah_lokal'] = Variable<int>(diubahLokal);
+    map['updated_at'] = Variable<String>(updatedAt);
+    return map;
+  }
+
+  RujukanLokalCompanion toCompanion(bool nullToAbsent) {
+    return RujukanLokalCompanion(
+      id: Value(id),
+      anakId: Value(anakId),
+      namaAnak: Value(namaAnak),
+      nomor: Value(nomor),
+      tanggal: Value(tanggal),
+      posyandu: Value(posyandu),
+      status: Value(status),
+      keluhan: Value(keluhan),
+      diagnosis: Value(diagnosis),
+      tindakan: Value(tindakan),
+      tujuan: Value(tujuan),
+      detailServerJson: detailServerJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(detailServerJson),
+      version: Value(version),
+      statusData: Value(statusData),
+      statusServer: statusServer == null && nullToAbsent
+          ? const Value.absent()
+          : Value(statusServer),
+      pesanSync: pesanSync == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pesanSync),
+      dataServerJson: dataServerJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dataServerJson),
+      diubahLokal: Value(diubahLokal),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory RujukanRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RujukanRow(
+      id: serializer.fromJson<String>(json['id']),
+      anakId: serializer.fromJson<String>(json['anakId']),
+      namaAnak: serializer.fromJson<String>(json['namaAnak']),
+      nomor: serializer.fromJson<String>(json['nomor']),
+      tanggal: serializer.fromJson<String>(json['tanggal']),
+      posyandu: serializer.fromJson<String>(json['posyandu']),
+      status: serializer.fromJson<String>(json['status']),
+      keluhan: serializer.fromJson<String>(json['keluhan']),
+      diagnosis: serializer.fromJson<String>(json['diagnosis']),
+      tindakan: serializer.fromJson<String>(json['tindakan']),
+      tujuan: serializer.fromJson<String>(json['tujuan']),
+      detailServerJson: serializer.fromJson<String?>(json['detailServerJson']),
+      version: serializer.fromJson<int>(json['version']),
+      statusData: serializer.fromJson<String>(json['statusData']),
+      statusServer: serializer.fromJson<String?>(json['statusServer']),
+      pesanSync: serializer.fromJson<String?>(json['pesanSync']),
+      dataServerJson: serializer.fromJson<String?>(json['dataServerJson']),
+      diubahLokal: serializer.fromJson<int>(json['diubahLokal']),
+      updatedAt: serializer.fromJson<String>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'anakId': serializer.toJson<String>(anakId),
+      'namaAnak': serializer.toJson<String>(namaAnak),
+      'nomor': serializer.toJson<String>(nomor),
+      'tanggal': serializer.toJson<String>(tanggal),
+      'posyandu': serializer.toJson<String>(posyandu),
+      'status': serializer.toJson<String>(status),
+      'keluhan': serializer.toJson<String>(keluhan),
+      'diagnosis': serializer.toJson<String>(diagnosis),
+      'tindakan': serializer.toJson<String>(tindakan),
+      'tujuan': serializer.toJson<String>(tujuan),
+      'detailServerJson': serializer.toJson<String?>(detailServerJson),
+      'version': serializer.toJson<int>(version),
+      'statusData': serializer.toJson<String>(statusData),
+      'statusServer': serializer.toJson<String?>(statusServer),
+      'pesanSync': serializer.toJson<String?>(pesanSync),
+      'dataServerJson': serializer.toJson<String?>(dataServerJson),
+      'diubahLokal': serializer.toJson<int>(diubahLokal),
+      'updatedAt': serializer.toJson<String>(updatedAt),
+    };
+  }
+
+  RujukanRow copyWith({
+    String? id,
+    String? anakId,
+    String? namaAnak,
+    String? nomor,
+    String? tanggal,
+    String? posyandu,
+    String? status,
+    String? keluhan,
+    String? diagnosis,
+    String? tindakan,
+    String? tujuan,
+    Value<String?> detailServerJson = const Value.absent(),
+    int? version,
+    String? statusData,
+    Value<String?> statusServer = const Value.absent(),
+    Value<String?> pesanSync = const Value.absent(),
+    Value<String?> dataServerJson = const Value.absent(),
+    int? diubahLokal,
+    String? updatedAt,
+  }) => RujukanRow(
+    id: id ?? this.id,
+    anakId: anakId ?? this.anakId,
+    namaAnak: namaAnak ?? this.namaAnak,
+    nomor: nomor ?? this.nomor,
+    tanggal: tanggal ?? this.tanggal,
+    posyandu: posyandu ?? this.posyandu,
+    status: status ?? this.status,
+    keluhan: keluhan ?? this.keluhan,
+    diagnosis: diagnosis ?? this.diagnosis,
+    tindakan: tindakan ?? this.tindakan,
+    tujuan: tujuan ?? this.tujuan,
+    detailServerJson: detailServerJson.present
+        ? detailServerJson.value
+        : this.detailServerJson,
+    version: version ?? this.version,
+    statusData: statusData ?? this.statusData,
+    statusServer: statusServer.present ? statusServer.value : this.statusServer,
+    pesanSync: pesanSync.present ? pesanSync.value : this.pesanSync,
+    dataServerJson: dataServerJson.present
+        ? dataServerJson.value
+        : this.dataServerJson,
+    diubahLokal: diubahLokal ?? this.diubahLokal,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  RujukanRow copyWithCompanion(RujukanLokalCompanion data) {
+    return RujukanRow(
+      id: data.id.present ? data.id.value : this.id,
+      anakId: data.anakId.present ? data.anakId.value : this.anakId,
+      namaAnak: data.namaAnak.present ? data.namaAnak.value : this.namaAnak,
+      nomor: data.nomor.present ? data.nomor.value : this.nomor,
+      tanggal: data.tanggal.present ? data.tanggal.value : this.tanggal,
+      posyandu: data.posyandu.present ? data.posyandu.value : this.posyandu,
+      status: data.status.present ? data.status.value : this.status,
+      keluhan: data.keluhan.present ? data.keluhan.value : this.keluhan,
+      diagnosis: data.diagnosis.present ? data.diagnosis.value : this.diagnosis,
+      tindakan: data.tindakan.present ? data.tindakan.value : this.tindakan,
+      tujuan: data.tujuan.present ? data.tujuan.value : this.tujuan,
+      detailServerJson: data.detailServerJson.present
+          ? data.detailServerJson.value
+          : this.detailServerJson,
+      version: data.version.present ? data.version.value : this.version,
+      statusData: data.statusData.present
+          ? data.statusData.value
+          : this.statusData,
+      statusServer: data.statusServer.present
+          ? data.statusServer.value
+          : this.statusServer,
+      pesanSync: data.pesanSync.present ? data.pesanSync.value : this.pesanSync,
+      dataServerJson: data.dataServerJson.present
+          ? data.dataServerJson.value
+          : this.dataServerJson,
+      diubahLokal: data.diubahLokal.present
+          ? data.diubahLokal.value
+          : this.diubahLokal,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RujukanRow(')
+          ..write('id: $id, ')
+          ..write('anakId: $anakId, ')
+          ..write('namaAnak: $namaAnak, ')
+          ..write('nomor: $nomor, ')
+          ..write('tanggal: $tanggal, ')
+          ..write('posyandu: $posyandu, ')
+          ..write('status: $status, ')
+          ..write('keluhan: $keluhan, ')
+          ..write('diagnosis: $diagnosis, ')
+          ..write('tindakan: $tindakan, ')
+          ..write('tujuan: $tujuan, ')
+          ..write('detailServerJson: $detailServerJson, ')
+          ..write('version: $version, ')
+          ..write('statusData: $statusData, ')
+          ..write('statusServer: $statusServer, ')
+          ..write('pesanSync: $pesanSync, ')
+          ..write('dataServerJson: $dataServerJson, ')
+          ..write('diubahLokal: $diubahLokal, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    anakId,
+    namaAnak,
+    nomor,
+    tanggal,
+    posyandu,
+    status,
+    keluhan,
+    diagnosis,
+    tindakan,
+    tujuan,
+    detailServerJson,
+    version,
+    statusData,
+    statusServer,
+    pesanSync,
+    dataServerJson,
+    diubahLokal,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RujukanRow &&
+          other.id == this.id &&
+          other.anakId == this.anakId &&
+          other.namaAnak == this.namaAnak &&
+          other.nomor == this.nomor &&
+          other.tanggal == this.tanggal &&
+          other.posyandu == this.posyandu &&
+          other.status == this.status &&
+          other.keluhan == this.keluhan &&
+          other.diagnosis == this.diagnosis &&
+          other.tindakan == this.tindakan &&
+          other.tujuan == this.tujuan &&
+          other.detailServerJson == this.detailServerJson &&
+          other.version == this.version &&
+          other.statusData == this.statusData &&
+          other.statusServer == this.statusServer &&
+          other.pesanSync == this.pesanSync &&
+          other.dataServerJson == this.dataServerJson &&
+          other.diubahLokal == this.diubahLokal &&
+          other.updatedAt == this.updatedAt);
+}
+
+class RujukanLokalCompanion extends UpdateCompanion<RujukanRow> {
+  final Value<String> id;
+  final Value<String> anakId;
+  final Value<String> namaAnak;
+  final Value<String> nomor;
+  final Value<String> tanggal;
+  final Value<String> posyandu;
+  final Value<String> status;
+  final Value<String> keluhan;
+  final Value<String> diagnosis;
+  final Value<String> tindakan;
+  final Value<String> tujuan;
+  final Value<String?> detailServerJson;
+  final Value<int> version;
+  final Value<String> statusData;
+  final Value<String?> statusServer;
+  final Value<String?> pesanSync;
+  final Value<String?> dataServerJson;
+  final Value<int> diubahLokal;
+  final Value<String> updatedAt;
+  final Value<int> rowid;
+  const RujukanLokalCompanion({
+    this.id = const Value.absent(),
+    this.anakId = const Value.absent(),
+    this.namaAnak = const Value.absent(),
+    this.nomor = const Value.absent(),
+    this.tanggal = const Value.absent(),
+    this.posyandu = const Value.absent(),
+    this.status = const Value.absent(),
+    this.keluhan = const Value.absent(),
+    this.diagnosis = const Value.absent(),
+    this.tindakan = const Value.absent(),
+    this.tujuan = const Value.absent(),
+    this.detailServerJson = const Value.absent(),
+    this.version = const Value.absent(),
+    this.statusData = const Value.absent(),
+    this.statusServer = const Value.absent(),
+    this.pesanSync = const Value.absent(),
+    this.dataServerJson = const Value.absent(),
+    this.diubahLokal = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RujukanLokalCompanion.insert({
+    required String id,
+    required String anakId,
+    this.namaAnak = const Value.absent(),
+    this.nomor = const Value.absent(),
+    required String tanggal,
+    this.posyandu = const Value.absent(),
+    this.status = const Value.absent(),
+    this.keluhan = const Value.absent(),
+    this.diagnosis = const Value.absent(),
+    this.tindakan = const Value.absent(),
+    this.tujuan = const Value.absent(),
+    this.detailServerJson = const Value.absent(),
+    this.version = const Value.absent(),
+    this.statusData = const Value.absent(),
+    this.statusServer = const Value.absent(),
+    this.pesanSync = const Value.absent(),
+    this.dataServerJson = const Value.absent(),
+    required int diubahLokal,
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       anakId = Value(anakId),
+       tanggal = Value(tanggal),
+       diubahLokal = Value(diubahLokal);
+  static Insertable<RujukanRow> custom({
+    Expression<String>? id,
+    Expression<String>? anakId,
+    Expression<String>? namaAnak,
+    Expression<String>? nomor,
+    Expression<String>? tanggal,
+    Expression<String>? posyandu,
+    Expression<String>? status,
+    Expression<String>? keluhan,
+    Expression<String>? diagnosis,
+    Expression<String>? tindakan,
+    Expression<String>? tujuan,
+    Expression<String>? detailServerJson,
+    Expression<int>? version,
+    Expression<String>? statusData,
+    Expression<String>? statusServer,
+    Expression<String>? pesanSync,
+    Expression<String>? dataServerJson,
+    Expression<int>? diubahLokal,
+    Expression<String>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (anakId != null) 'anak_id': anakId,
+      if (namaAnak != null) 'nama_anak': namaAnak,
+      if (nomor != null) 'nomor': nomor,
+      if (tanggal != null) 'tanggal': tanggal,
+      if (posyandu != null) 'posyandu': posyandu,
+      if (status != null) 'status': status,
+      if (keluhan != null) 'keluhan': keluhan,
+      if (diagnosis != null) 'diagnosis': diagnosis,
+      if (tindakan != null) 'tindakan': tindakan,
+      if (tujuan != null) 'tujuan': tujuan,
+      if (detailServerJson != null) 'detail_server_json': detailServerJson,
+      if (version != null) 'version': version,
+      if (statusData != null) 'status_data': statusData,
+      if (statusServer != null) 'status_server': statusServer,
+      if (pesanSync != null) 'pesan_sync': pesanSync,
+      if (dataServerJson != null) 'data_server_json': dataServerJson,
+      if (diubahLokal != null) 'diubah_lokal': diubahLokal,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RujukanLokalCompanion copyWith({
+    Value<String>? id,
+    Value<String>? anakId,
+    Value<String>? namaAnak,
+    Value<String>? nomor,
+    Value<String>? tanggal,
+    Value<String>? posyandu,
+    Value<String>? status,
+    Value<String>? keluhan,
+    Value<String>? diagnosis,
+    Value<String>? tindakan,
+    Value<String>? tujuan,
+    Value<String?>? detailServerJson,
+    Value<int>? version,
+    Value<String>? statusData,
+    Value<String?>? statusServer,
+    Value<String?>? pesanSync,
+    Value<String?>? dataServerJson,
+    Value<int>? diubahLokal,
+    Value<String>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return RujukanLokalCompanion(
+      id: id ?? this.id,
+      anakId: anakId ?? this.anakId,
+      namaAnak: namaAnak ?? this.namaAnak,
+      nomor: nomor ?? this.nomor,
+      tanggal: tanggal ?? this.tanggal,
+      posyandu: posyandu ?? this.posyandu,
+      status: status ?? this.status,
+      keluhan: keluhan ?? this.keluhan,
+      diagnosis: diagnosis ?? this.diagnosis,
+      tindakan: tindakan ?? this.tindakan,
+      tujuan: tujuan ?? this.tujuan,
+      detailServerJson: detailServerJson ?? this.detailServerJson,
+      version: version ?? this.version,
+      statusData: statusData ?? this.statusData,
+      statusServer: statusServer ?? this.statusServer,
+      pesanSync: pesanSync ?? this.pesanSync,
+      dataServerJson: dataServerJson ?? this.dataServerJson,
+      diubahLokal: diubahLokal ?? this.diubahLokal,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (anakId.present) {
+      map['anak_id'] = Variable<String>(anakId.value);
+    }
+    if (namaAnak.present) {
+      map['nama_anak'] = Variable<String>(namaAnak.value);
+    }
+    if (nomor.present) {
+      map['nomor'] = Variable<String>(nomor.value);
+    }
+    if (tanggal.present) {
+      map['tanggal'] = Variable<String>(tanggal.value);
+    }
+    if (posyandu.present) {
+      map['posyandu'] = Variable<String>(posyandu.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (keluhan.present) {
+      map['keluhan'] = Variable<String>(keluhan.value);
+    }
+    if (diagnosis.present) {
+      map['diagnosis'] = Variable<String>(diagnosis.value);
+    }
+    if (tindakan.present) {
+      map['tindakan'] = Variable<String>(tindakan.value);
+    }
+    if (tujuan.present) {
+      map['tujuan'] = Variable<String>(tujuan.value);
+    }
+    if (detailServerJson.present) {
+      map['detail_server_json'] = Variable<String>(detailServerJson.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (statusData.present) {
+      map['status_data'] = Variable<String>(statusData.value);
+    }
+    if (statusServer.present) {
+      map['status_server'] = Variable<String>(statusServer.value);
+    }
+    if (pesanSync.present) {
+      map['pesan_sync'] = Variable<String>(pesanSync.value);
+    }
+    if (dataServerJson.present) {
+      map['data_server_json'] = Variable<String>(dataServerJson.value);
+    }
+    if (diubahLokal.present) {
+      map['diubah_lokal'] = Variable<int>(diubahLokal.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<String>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RujukanLokalCompanion(')
+          ..write('id: $id, ')
+          ..write('anakId: $anakId, ')
+          ..write('namaAnak: $namaAnak, ')
+          ..write('nomor: $nomor, ')
+          ..write('tanggal: $tanggal, ')
+          ..write('posyandu: $posyandu, ')
+          ..write('status: $status, ')
+          ..write('keluhan: $keluhan, ')
+          ..write('diagnosis: $diagnosis, ')
+          ..write('tindakan: $tindakan, ')
+          ..write('tujuan: $tujuan, ')
+          ..write('detailServerJson: $detailServerJson, ')
+          ..write('version: $version, ')
+          ..write('statusData: $statusData, ')
+          ..write('statusServer: $statusServer, ')
+          ..write('pesanSync: $pesanSync, ')
+          ..write('dataServerJson: $dataServerJson, ')
+          ..write('diubahLokal: $diubahLokal, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AnakRujukanLokalTable extends AnakRujukanLokal
+    with TableInfo<$AnakRujukanLokalTable, AnakRujukanRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AnakRujukanLokalTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _anakIdMeta = const VerificationMeta('anakId');
+  @override
+  late final GeneratedColumn<String> anakId = GeneratedColumn<String>(
+    'anak_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dataJsonMeta = const VerificationMeta(
+    'dataJson',
+  );
+  @override
+  late final GeneratedColumn<String> dataJson = GeneratedColumn<String>(
+    'data_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _disimpanMeta = const VerificationMeta(
+    'disimpan',
+  );
+  @override
+  late final GeneratedColumn<int> disimpan = GeneratedColumn<int>(
+    'disimpan',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [anakId, dataJson, disimpan];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'anak_rujukan_lokal';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AnakRujukanRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('anak_id')) {
+      context.handle(
+        _anakIdMeta,
+        anakId.isAcceptableOrUnknown(data['anak_id']!, _anakIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_anakIdMeta);
+    }
+    if (data.containsKey('data_json')) {
+      context.handle(
+        _dataJsonMeta,
+        dataJson.isAcceptableOrUnknown(data['data_json']!, _dataJsonMeta),
+      );
+    }
+    if (data.containsKey('disimpan')) {
+      context.handle(
+        _disimpanMeta,
+        disimpan.isAcceptableOrUnknown(data['disimpan']!, _disimpanMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_disimpanMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {anakId};
+  @override
+  AnakRujukanRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AnakRujukanRow(
+      anakId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}anak_id'],
+      )!,
+      dataJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}data_json'],
+      )!,
+      disimpan: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}disimpan'],
+      )!,
+    );
+  }
+
+  @override
+  $AnakRujukanLokalTable createAlias(String alias) {
+    return $AnakRujukanLokalTable(attachedDatabase, alias);
+  }
+}
+
+class AnakRujukanRow extends DataClass implements Insertable<AnakRujukanRow> {
+  final String anakId;
+  final String dataJson;
+  final int disimpan;
+  const AnakRujukanRow({
+    required this.anakId,
+    required this.dataJson,
+    required this.disimpan,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['anak_id'] = Variable<String>(anakId);
+    map['data_json'] = Variable<String>(dataJson);
+    map['disimpan'] = Variable<int>(disimpan);
+    return map;
+  }
+
+  AnakRujukanLokalCompanion toCompanion(bool nullToAbsent) {
+    return AnakRujukanLokalCompanion(
+      anakId: Value(anakId),
+      dataJson: Value(dataJson),
+      disimpan: Value(disimpan),
+    );
+  }
+
+  factory AnakRujukanRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AnakRujukanRow(
+      anakId: serializer.fromJson<String>(json['anakId']),
+      dataJson: serializer.fromJson<String>(json['dataJson']),
+      disimpan: serializer.fromJson<int>(json['disimpan']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'anakId': serializer.toJson<String>(anakId),
+      'dataJson': serializer.toJson<String>(dataJson),
+      'disimpan': serializer.toJson<int>(disimpan),
+    };
+  }
+
+  AnakRujukanRow copyWith({String? anakId, String? dataJson, int? disimpan}) =>
+      AnakRujukanRow(
+        anakId: anakId ?? this.anakId,
+        dataJson: dataJson ?? this.dataJson,
+        disimpan: disimpan ?? this.disimpan,
+      );
+  AnakRujukanRow copyWithCompanion(AnakRujukanLokalCompanion data) {
+    return AnakRujukanRow(
+      anakId: data.anakId.present ? data.anakId.value : this.anakId,
+      dataJson: data.dataJson.present ? data.dataJson.value : this.dataJson,
+      disimpan: data.disimpan.present ? data.disimpan.value : this.disimpan,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AnakRujukanRow(')
+          ..write('anakId: $anakId, ')
+          ..write('dataJson: $dataJson, ')
+          ..write('disimpan: $disimpan')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(anakId, dataJson, disimpan);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AnakRujukanRow &&
+          other.anakId == this.anakId &&
+          other.dataJson == this.dataJson &&
+          other.disimpan == this.disimpan);
+}
+
+class AnakRujukanLokalCompanion extends UpdateCompanion<AnakRujukanRow> {
+  final Value<String> anakId;
+  final Value<String> dataJson;
+  final Value<int> disimpan;
+  final Value<int> rowid;
+  const AnakRujukanLokalCompanion({
+    this.anakId = const Value.absent(),
+    this.dataJson = const Value.absent(),
+    this.disimpan = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AnakRujukanLokalCompanion.insert({
+    required String anakId,
+    this.dataJson = const Value.absent(),
+    required int disimpan,
+    this.rowid = const Value.absent(),
+  }) : anakId = Value(anakId),
+       disimpan = Value(disimpan);
+  static Insertable<AnakRujukanRow> custom({
+    Expression<String>? anakId,
+    Expression<String>? dataJson,
+    Expression<int>? disimpan,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (anakId != null) 'anak_id': anakId,
+      if (dataJson != null) 'data_json': dataJson,
+      if (disimpan != null) 'disimpan': disimpan,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AnakRujukanLokalCompanion copyWith({
+    Value<String>? anakId,
+    Value<String>? dataJson,
+    Value<int>? disimpan,
+    Value<int>? rowid,
+  }) {
+    return AnakRujukanLokalCompanion(
+      anakId: anakId ?? this.anakId,
+      dataJson: dataJson ?? this.dataJson,
+      disimpan: disimpan ?? this.disimpan,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (anakId.present) {
+      map['anak_id'] = Variable<String>(anakId.value);
+    }
+    if (dataJson.present) {
+      map['data_json'] = Variable<String>(dataJson.value);
+    }
+    if (disimpan.present) {
+      map['disimpan'] = Variable<int>(disimpan.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AnakRujukanLokalCompanion(')
+          ..write('anakId: $anakId, ')
+          ..write('dataJson: $dataJson, ')
+          ..write('disimpan: $disimpan, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $InfoSinkronTable extends InfoSinkron
     with TableInfo<$InfoSinkronTable, InfoSinkronRow> {
   @override
@@ -3752,6 +5054,10 @@ abstract class _$LocalDatabase extends GeneratedDatabase {
   late final $PemeriksaanLokalTable pemeriksaanLokal = $PemeriksaanLokalTable(
     this,
   );
+  late final $RujukanLokalTable rujukanLokal = $RujukanLokalTable(this);
+  late final $AnakRujukanLokalTable anakRujukanLokal = $AnakRujukanLokalTable(
+    this,
+  );
   late final $InfoSinkronTable infoSinkron = $InfoSinkronTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -3763,6 +5069,8 @@ abstract class _$LocalDatabase extends GeneratedDatabase {
     pendaftaranLokal,
     pengukuranLokal,
     pemeriksaanLokal,
+    rujukanLokal,
+    anakRujukanLokal,
     infoSinkron,
   ];
 }
@@ -5516,6 +6824,668 @@ typedef $$PemeriksaanLokalTableProcessedTableManager =
       PemeriksaanRow,
       PrefetchHooks Function()
     >;
+typedef $$RujukanLokalTableCreateCompanionBuilder =
+    RujukanLokalCompanion Function({
+      required String id,
+      required String anakId,
+      Value<String> namaAnak,
+      Value<String> nomor,
+      required String tanggal,
+      Value<String> posyandu,
+      Value<String> status,
+      Value<String> keluhan,
+      Value<String> diagnosis,
+      Value<String> tindakan,
+      Value<String> tujuan,
+      Value<String?> detailServerJson,
+      Value<int> version,
+      Value<String> statusData,
+      Value<String?> statusServer,
+      Value<String?> pesanSync,
+      Value<String?> dataServerJson,
+      required int diubahLokal,
+      Value<String> updatedAt,
+      Value<int> rowid,
+    });
+typedef $$RujukanLokalTableUpdateCompanionBuilder =
+    RujukanLokalCompanion Function({
+      Value<String> id,
+      Value<String> anakId,
+      Value<String> namaAnak,
+      Value<String> nomor,
+      Value<String> tanggal,
+      Value<String> posyandu,
+      Value<String> status,
+      Value<String> keluhan,
+      Value<String> diagnosis,
+      Value<String> tindakan,
+      Value<String> tujuan,
+      Value<String?> detailServerJson,
+      Value<int> version,
+      Value<String> statusData,
+      Value<String?> statusServer,
+      Value<String?> pesanSync,
+      Value<String?> dataServerJson,
+      Value<int> diubahLokal,
+      Value<String> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$RujukanLokalTableFilterComposer
+    extends Composer<_$LocalDatabase, $RujukanLokalTable> {
+  $$RujukanLokalTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get anakId => $composableBuilder(
+    column: $table.anakId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get namaAnak => $composableBuilder(
+    column: $table.namaAnak,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nomor => $composableBuilder(
+    column: $table.nomor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tanggal => $composableBuilder(
+    column: $table.tanggal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get posyandu => $composableBuilder(
+    column: $table.posyandu,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get keluhan => $composableBuilder(
+    column: $table.keluhan,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get diagnosis => $composableBuilder(
+    column: $table.diagnosis,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tindakan => $composableBuilder(
+    column: $table.tindakan,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tujuan => $composableBuilder(
+    column: $table.tujuan,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get detailServerJson => $composableBuilder(
+    column: $table.detailServerJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get statusData => $composableBuilder(
+    column: $table.statusData,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get statusServer => $composableBuilder(
+    column: $table.statusServer,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pesanSync => $composableBuilder(
+    column: $table.pesanSync,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dataServerJson => $composableBuilder(
+    column: $table.dataServerJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get diubahLokal => $composableBuilder(
+    column: $table.diubahLokal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RujukanLokalTableOrderingComposer
+    extends Composer<_$LocalDatabase, $RujukanLokalTable> {
+  $$RujukanLokalTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get anakId => $composableBuilder(
+    column: $table.anakId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get namaAnak => $composableBuilder(
+    column: $table.namaAnak,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nomor => $composableBuilder(
+    column: $table.nomor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tanggal => $composableBuilder(
+    column: $table.tanggal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get posyandu => $composableBuilder(
+    column: $table.posyandu,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get keluhan => $composableBuilder(
+    column: $table.keluhan,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get diagnosis => $composableBuilder(
+    column: $table.diagnosis,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tindakan => $composableBuilder(
+    column: $table.tindakan,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tujuan => $composableBuilder(
+    column: $table.tujuan,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get detailServerJson => $composableBuilder(
+    column: $table.detailServerJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get statusData => $composableBuilder(
+    column: $table.statusData,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get statusServer => $composableBuilder(
+    column: $table.statusServer,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pesanSync => $composableBuilder(
+    column: $table.pesanSync,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dataServerJson => $composableBuilder(
+    column: $table.dataServerJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get diubahLokal => $composableBuilder(
+    column: $table.diubahLokal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RujukanLokalTableAnnotationComposer
+    extends Composer<_$LocalDatabase, $RujukanLokalTable> {
+  $$RujukanLokalTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get anakId =>
+      $composableBuilder(column: $table.anakId, builder: (column) => column);
+
+  GeneratedColumn<String> get namaAnak =>
+      $composableBuilder(column: $table.namaAnak, builder: (column) => column);
+
+  GeneratedColumn<String> get nomor =>
+      $composableBuilder(column: $table.nomor, builder: (column) => column);
+
+  GeneratedColumn<String> get tanggal =>
+      $composableBuilder(column: $table.tanggal, builder: (column) => column);
+
+  GeneratedColumn<String> get posyandu =>
+      $composableBuilder(column: $table.posyandu, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get keluhan =>
+      $composableBuilder(column: $table.keluhan, builder: (column) => column);
+
+  GeneratedColumn<String> get diagnosis =>
+      $composableBuilder(column: $table.diagnosis, builder: (column) => column);
+
+  GeneratedColumn<String> get tindakan =>
+      $composableBuilder(column: $table.tindakan, builder: (column) => column);
+
+  GeneratedColumn<String> get tujuan =>
+      $composableBuilder(column: $table.tujuan, builder: (column) => column);
+
+  GeneratedColumn<String> get detailServerJson => $composableBuilder(
+    column: $table.detailServerJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<String> get statusData => $composableBuilder(
+    column: $table.statusData,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get statusServer => $composableBuilder(
+    column: $table.statusServer,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get pesanSync =>
+      $composableBuilder(column: $table.pesanSync, builder: (column) => column);
+
+  GeneratedColumn<String> get dataServerJson => $composableBuilder(
+    column: $table.dataServerJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get diubahLokal => $composableBuilder(
+    column: $table.diubahLokal,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$RujukanLokalTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDatabase,
+          $RujukanLokalTable,
+          RujukanRow,
+          $$RujukanLokalTableFilterComposer,
+          $$RujukanLokalTableOrderingComposer,
+          $$RujukanLokalTableAnnotationComposer,
+          $$RujukanLokalTableCreateCompanionBuilder,
+          $$RujukanLokalTableUpdateCompanionBuilder,
+          (
+            RujukanRow,
+            BaseReferences<_$LocalDatabase, $RujukanLokalTable, RujukanRow>,
+          ),
+          RujukanRow,
+          PrefetchHooks Function()
+        > {
+  $$RujukanLokalTableTableManager(_$LocalDatabase db, $RujukanLokalTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RujukanLokalTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RujukanLokalTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RujukanLokalTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> anakId = const Value.absent(),
+                Value<String> namaAnak = const Value.absent(),
+                Value<String> nomor = const Value.absent(),
+                Value<String> tanggal = const Value.absent(),
+                Value<String> posyandu = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> keluhan = const Value.absent(),
+                Value<String> diagnosis = const Value.absent(),
+                Value<String> tindakan = const Value.absent(),
+                Value<String> tujuan = const Value.absent(),
+                Value<String?> detailServerJson = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<String> statusData = const Value.absent(),
+                Value<String?> statusServer = const Value.absent(),
+                Value<String?> pesanSync = const Value.absent(),
+                Value<String?> dataServerJson = const Value.absent(),
+                Value<int> diubahLokal = const Value.absent(),
+                Value<String> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RujukanLokalCompanion(
+                id: id,
+                anakId: anakId,
+                namaAnak: namaAnak,
+                nomor: nomor,
+                tanggal: tanggal,
+                posyandu: posyandu,
+                status: status,
+                keluhan: keluhan,
+                diagnosis: diagnosis,
+                tindakan: tindakan,
+                tujuan: tujuan,
+                detailServerJson: detailServerJson,
+                version: version,
+                statusData: statusData,
+                statusServer: statusServer,
+                pesanSync: pesanSync,
+                dataServerJson: dataServerJson,
+                diubahLokal: diubahLokal,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String anakId,
+                Value<String> namaAnak = const Value.absent(),
+                Value<String> nomor = const Value.absent(),
+                required String tanggal,
+                Value<String> posyandu = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> keluhan = const Value.absent(),
+                Value<String> diagnosis = const Value.absent(),
+                Value<String> tindakan = const Value.absent(),
+                Value<String> tujuan = const Value.absent(),
+                Value<String?> detailServerJson = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<String> statusData = const Value.absent(),
+                Value<String?> statusServer = const Value.absent(),
+                Value<String?> pesanSync = const Value.absent(),
+                Value<String?> dataServerJson = const Value.absent(),
+                required int diubahLokal,
+                Value<String> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RujukanLokalCompanion.insert(
+                id: id,
+                anakId: anakId,
+                namaAnak: namaAnak,
+                nomor: nomor,
+                tanggal: tanggal,
+                posyandu: posyandu,
+                status: status,
+                keluhan: keluhan,
+                diagnosis: diagnosis,
+                tindakan: tindakan,
+                tujuan: tujuan,
+                detailServerJson: detailServerJson,
+                version: version,
+                statusData: statusData,
+                statusServer: statusServer,
+                pesanSync: pesanSync,
+                dataServerJson: dataServerJson,
+                diubahLokal: diubahLokal,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$RujukanLokalTable, RujukanRow>(table),
+                  BaseReferences<
+                    _$LocalDatabase,
+                    $RujukanLokalTable,
+                    RujukanRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RujukanLokalTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDatabase,
+      $RujukanLokalTable,
+      RujukanRow,
+      $$RujukanLokalTableFilterComposer,
+      $$RujukanLokalTableOrderingComposer,
+      $$RujukanLokalTableAnnotationComposer,
+      $$RujukanLokalTableCreateCompanionBuilder,
+      $$RujukanLokalTableUpdateCompanionBuilder,
+      (
+        RujukanRow,
+        BaseReferences<_$LocalDatabase, $RujukanLokalTable, RujukanRow>,
+      ),
+      RujukanRow,
+      PrefetchHooks Function()
+    >;
+typedef $$AnakRujukanLokalTableCreateCompanionBuilder =
+    AnakRujukanLokalCompanion Function({
+      required String anakId,
+      Value<String> dataJson,
+      required int disimpan,
+      Value<int> rowid,
+    });
+typedef $$AnakRujukanLokalTableUpdateCompanionBuilder =
+    AnakRujukanLokalCompanion Function({
+      Value<String> anakId,
+      Value<String> dataJson,
+      Value<int> disimpan,
+      Value<int> rowid,
+    });
+
+class $$AnakRujukanLokalTableFilterComposer
+    extends Composer<_$LocalDatabase, $AnakRujukanLokalTable> {
+  $$AnakRujukanLokalTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get anakId => $composableBuilder(
+    column: $table.anakId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dataJson => $composableBuilder(
+    column: $table.dataJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get disimpan => $composableBuilder(
+    column: $table.disimpan,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AnakRujukanLokalTableOrderingComposer
+    extends Composer<_$LocalDatabase, $AnakRujukanLokalTable> {
+  $$AnakRujukanLokalTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get anakId => $composableBuilder(
+    column: $table.anakId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dataJson => $composableBuilder(
+    column: $table.dataJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get disimpan => $composableBuilder(
+    column: $table.disimpan,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AnakRujukanLokalTableAnnotationComposer
+    extends Composer<_$LocalDatabase, $AnakRujukanLokalTable> {
+  $$AnakRujukanLokalTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get anakId =>
+      $composableBuilder(column: $table.anakId, builder: (column) => column);
+
+  GeneratedColumn<String> get dataJson =>
+      $composableBuilder(column: $table.dataJson, builder: (column) => column);
+
+  GeneratedColumn<int> get disimpan =>
+      $composableBuilder(column: $table.disimpan, builder: (column) => column);
+}
+
+class $$AnakRujukanLokalTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDatabase,
+          $AnakRujukanLokalTable,
+          AnakRujukanRow,
+          $$AnakRujukanLokalTableFilterComposer,
+          $$AnakRujukanLokalTableOrderingComposer,
+          $$AnakRujukanLokalTableAnnotationComposer,
+          $$AnakRujukanLokalTableCreateCompanionBuilder,
+          $$AnakRujukanLokalTableUpdateCompanionBuilder,
+          (
+            AnakRujukanRow,
+            BaseReferences<
+              _$LocalDatabase,
+              $AnakRujukanLokalTable,
+              AnakRujukanRow
+            >,
+          ),
+          AnakRujukanRow,
+          PrefetchHooks Function()
+        > {
+  $$AnakRujukanLokalTableTableManager(
+    _$LocalDatabase db,
+    $AnakRujukanLokalTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AnakRujukanLokalTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AnakRujukanLokalTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AnakRujukanLokalTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> anakId = const Value.absent(),
+                Value<String> dataJson = const Value.absent(),
+                Value<int> disimpan = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AnakRujukanLokalCompanion(
+                anakId: anakId,
+                dataJson: dataJson,
+                disimpan: disimpan,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String anakId,
+                Value<String> dataJson = const Value.absent(),
+                required int disimpan,
+                Value<int> rowid = const Value.absent(),
+              }) => AnakRujukanLokalCompanion.insert(
+                anakId: anakId,
+                dataJson: dataJson,
+                disimpan: disimpan,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AnakRujukanLokalTable, AnakRujukanRow>(table),
+                  BaseReferences<
+                    _$LocalDatabase,
+                    $AnakRujukanLokalTable,
+                    AnakRujukanRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AnakRujukanLokalTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDatabase,
+      $AnakRujukanLokalTable,
+      AnakRujukanRow,
+      $$AnakRujukanLokalTableFilterComposer,
+      $$AnakRujukanLokalTableOrderingComposer,
+      $$AnakRujukanLokalTableAnnotationComposer,
+      $$AnakRujukanLokalTableCreateCompanionBuilder,
+      $$AnakRujukanLokalTableUpdateCompanionBuilder,
+      (
+        AnakRujukanRow,
+        BaseReferences<_$LocalDatabase, $AnakRujukanLokalTable, AnakRujukanRow>,
+      ),
+      AnakRujukanRow,
+      PrefetchHooks Function()
+    >;
 typedef $$InfoSinkronTableCreateCompanionBuilder =
     InfoSinkronCompanion Function({
       required String kunci,
@@ -5682,6 +7652,10 @@ class $LocalDatabaseManager {
       $$PengukuranLokalTableTableManager(_db, _db.pengukuranLokal);
   $$PemeriksaanLokalTableTableManager get pemeriksaanLokal =>
       $$PemeriksaanLokalTableTableManager(_db, _db.pemeriksaanLokal);
+  $$RujukanLokalTableTableManager get rujukanLokal =>
+      $$RujukanLokalTableTableManager(_db, _db.rujukanLokal);
+  $$AnakRujukanLokalTableTableManager get anakRujukanLokal =>
+      $$AnakRujukanLokalTableTableManager(_db, _db.anakRujukanLokal);
   $$InfoSinkronTableTableManager get infoSinkron =>
       $$InfoSinkronTableTableManager(_db, _db.infoSinkron);
 }

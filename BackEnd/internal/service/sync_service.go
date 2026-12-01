@@ -4,9 +4,10 @@ package service
 //   - PUSH: mengirim data tertunda per paket (maks. BatasPaketSync), server menjawab per data;
 //   - PULL: mengambil perubahan sejak waktu sinkron terakhir (jam server), hanya posyandunya.
 //
-// Data yang dapat di-push: pengukuran (kader) dan pemeriksaan bidan (bidan; catatan +
-// imunisasi + suplemen + KPSP sebagai satu paket). Pull mengirim jadwal, pendaftaran,
-// anak, pengukuran, dan pemeriksaan bidan posyandu tersebut.
+// Data yang dapat di-push: pengukuran (kader), pemeriksaan bidan (bidan; catatan +
+// imunisasi + suplemen + KPSP sebagai satu paket), dan rujukan (bidan; buat & ubah).
+// Pull mengirim jadwal, pendaftaran, anak, pengukuran, pemeriksaan bidan, dan rujukan
+// posyandu tersebut.
 
 import (
 	"context"
@@ -32,6 +33,7 @@ const (
 	TabelSyncPendaftaran = "pendaftaran"
 	TabelSyncPengukuran  = "pengukuran"
 	TabelSyncPemeriksaan = "pemeriksaan_bidan"
+	TabelSyncRujukan     = "rujukan"
 
 	// Status jawaban push per data (selain models.StatusDataTersinkron/Konflik/Dikunci).
 	StatusSyncDitolak = "ditolak" // data tidak valid / tidak ditemukan; HP menandai gagal
@@ -41,12 +43,17 @@ const (
 // urutanTabelSync: anak -> pendaftaran -> pengukuran (data induk lebih dulu).
 var urutanTabelSync = map[string]int{
 	TabelSyncAnak: 0, TabelSyncPendaftaran: 1, TabelSyncPengukuran: 2, TabelSyncPemeriksaan: 3,
+	TabelSyncRujukan: 4,
 }
 
 type SyncService struct {
 	repo      *repository.SyncRepository
 	pelayanan *PelayananService
+	rujukan   *RujukanService
 }
+
+// SetRujukan: aktifkan sinkron rujukan (push buat/ubah & pull daftar rujukan).
+func (s *SyncService) SetRujukan(r *RujukanService) { s.rujukan = r }
 
 func NewSyncService(r *repository.SyncRepository, p *PelayananService) *SyncService {
 	return &SyncService{repo: r, pelayanan: p}
@@ -148,6 +155,7 @@ func urutanTabel(t string) int {
 var roleTabelSync = map[string]string{
 	TabelSyncPengukuran:  string(models.RoleKader),
 	TabelSyncPemeriksaan: string(models.RoleBidan),
+	TabelSyncRujukan:     string(models.RoleBidan),
 }
 
 func (s *SyncService) pushSatu(userID uint, role, pos string, devID uuid.UUID, it ItemPush) HasilItemPush {
@@ -166,16 +174,37 @@ func (s *SyncService) pushSatu(userID uint, role, pos string, devID uuid.UUID, i
 		h.Status, h.Pesan = StatusSyncDitolak, "id tidak valid"
 		return h
 	}
-	pid, err := uuid.Parse(strings.TrimSpace(it.PendaftaranID))
-	if err != nil {
-		h.Status, h.Pesan = StatusSyncDitolak, "pendaftaran_id tidak valid"
-		return h
-	}
 	ver := it.Version
 	if ver < 1 {
 		ver = 1
 	}
 	opsi := OpsiSync{ID: id, Version: ver, Perangkat: devID}
+
+	// Rujukan tidak terikat kunjungan (pendaftaran): anak_id ada di dalam data.
+	if it.Tabel == TabelSyncRujukan {
+		if s.rujukan == nil {
+			h.Status, h.Pesan = StatusSyncDitolak, "sinkron rujukan belum aktif di server"
+			return h
+		}
+		var data RujukanSyncInput
+		if err := json.Unmarshal(it.Data, &data); err != nil {
+			h.Status, h.Pesan = StatusSyncDitolak, "data rujukan tidak valid"
+			return h
+		}
+		d, err := s.rujukan.SimpanSync(userID, pos, data, opsi)
+		if d != nil {
+			isiHasil(&h, d, d.Version, err)
+		} else {
+			isiHasil(&h, nil, 0, err)
+		}
+		return h
+	}
+
+	pid, err := uuid.Parse(strings.TrimSpace(it.PendaftaranID))
+	if err != nil {
+		h.Status, h.Pesan = StatusSyncDitolak, "pendaftaran_id tidak valid"
+		return h
+	}
 
 	switch it.Tabel {
 	case TabelSyncPengukuran:
@@ -279,12 +308,14 @@ type HasilPull struct {
 	Anak        []models.Anak           `json:"anak"`
 	Pengukuran  []models.Pengukuran     `json:"pengukuran"`
 	Pemeriksaan []PaketPemeriksaan      `json:"pemeriksaan_bidan"`
+	Rujukan     []RujukanDetail         `json:"rujukan"`
+	AnakRujukan []DataAnakRujukan       `json:"anak_rujukan"` // data form rujukan (bidan)
 	Dihapus     []DataDihapus           `json:"dihapus"`
 }
 
 // Pull: since kosong = sinkron pertama. Waktu server dicatat SEBELUM kueri agar perubahan
 // selama kueri berjalan ikut terambil pada pull berikutnya (filter >=, HP menimpa per id).
-func (s *SyncService) Pull(userID uint, pos string, dev InfoPerangkat, since string) (*HasilPull, error) {
+func (s *SyncService) Pull(userID uint, role, pos string, dev InfoPerangkat, since string) (*HasilPull, error) {
 	out := &HasilPull{WaktuServer: time.Now(), Dihapus: []DataDihapus{}}
 	rg := repository.RentangSync{Awal: hariIni().AddDate(0, 0, -HariAwalSync)}
 	if t := strings.TrimSpace(since); t != "" {
@@ -320,6 +351,18 @@ func (s *SyncService) Pull(userID uint, pos string, dev InfoPerangkat, since str
 	if err != nil {
 		return nil, err
 	}
+	// Rujukan & data anak untuk form rujukan hanya untuk bidan.
+	bidanRujukan := s.rujukan != nil && role == string(models.RoleBidan)
+	var rujuk []models.Rujukan
+	var idAnakRujukan []uuid.UUID
+	if bidanRujukan {
+		if rujuk, err = s.repo.Rujukan(pos, rg); err != nil {
+			return nil, err
+		}
+		if idAnakRujukan, err = s.repo.AnakRujukan(pos, rg); err != nil {
+			return nil, err
+		}
+	}
 
 	// Pisahkan data terhapus (soft delete) agar HP ikut menghapusnya.
 	out.Jadwal = pisahHapus(jadwal, TabelSyncJadwal, &out.Dihapus,
@@ -334,6 +377,14 @@ func (s *SyncService) Pull(userID uint, pos string, dev InfoPerangkat, since str
 		func(m models.PemeriksaanBidan) (uuid.UUID, bool) { return m.ID, m.DeletedAt.Valid })
 	if out.Pemeriksaan, err = s.paketPemeriksaan(aktif); err != nil {
 		return nil, err
+	}
+	out.Rujukan = []RujukanDetail{}
+	out.AnakRujukan = []DataAnakRujukan{}
+	if bidanRujukan {
+		rujukAktif := pisahHapus(rujuk, TabelSyncRujukan, &out.Dihapus,
+			func(m models.Rujukan) (uuid.UUID, bool) { return m.ID, m.DeletedAt.Valid })
+		out.Rujukan = s.rujukan.DetailSync(rujukAktif)
+		out.AnakRujukan = s.rujukan.DataAnakSync(idAnakRujukan)
 	}
 	return out, nil
 }

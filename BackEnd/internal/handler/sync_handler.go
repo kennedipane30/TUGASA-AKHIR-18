@@ -66,7 +66,7 @@ func (h *SyncHandler) Push(c *gin.Context) {
 
 // GET /sync/pull?since=2026-11-30T10:00:00.123+07:00
 func (h *SyncHandler) Pull(c *gin.Context) {
-	hasil, err := h.svc.Pull(c.GetUint("user_id"), c.GetString("posyandu"), infoPerangkat(c), c.Query("since"))
+	hasil, err := h.svc.Pull(c.GetUint("user_id"), c.GetString("role"), c.GetString("posyandu"), infoPerangkat(c), c.Query("since"))
 	if err != nil {
 		tulisError(c, err)
 		return

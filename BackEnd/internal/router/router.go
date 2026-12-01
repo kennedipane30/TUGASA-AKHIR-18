@@ -90,7 +90,9 @@ func Setup(db *gorm.DB) *gin.Engine {
 		repository.NewOtpRepository(db), userRepo, service.NewAuthService(userRepo), service.NewWaService()))
 
 	// delta sync (offline-first): health, push antrean HP, pull perubahan
-	syncH := handler.NewSyncHandler(service.NewSyncService(repository.NewSyncRepository(db), pelayananSvc))
+	syncSvc := service.NewSyncService(repository.NewSyncRepository(db), pelayananSvc)
+	syncSvc.SetRujukan(rujukanSvc)
+	syncH := handler.NewSyncHandler(syncSvc)
 
 	api := r.Group("/api/v1")
 	// log aktivitas: mencatat aksi semua role (POST/PUT/PATCH/DELETE yang berhasil)

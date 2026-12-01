@@ -291,6 +291,9 @@ type RujukanDetail struct {
 	AlasanBatal    string           `json:"alasan_batal"`
 	DibatalkanPada string           `json:"dibatalkan_pada"`
 	DibuatPada     string           `json:"dibuat_pada"`
+	AnakID         uuid.UUID        `json:"anak_id"`
+	Version        int              `json:"version"`
+	UpdatedAt      string           `json:"updated_at"`
 }
 
 func (s *RujukanService) salinan(m *models.Rujukan) *DataAnakRujukan {
@@ -317,7 +320,8 @@ func (s *RujukanService) detail(m *models.Rujukan) *RujukanDetail {
 		Posyandu: m.Posyandu, Status: m.Status, DataAnak: s.salinan(m),
 		Keluhan: m.Keluhan, Diagnosis: m.Diagnosis, Tindakan: m.Tindakan, Tujuan: m.Tujuan,
 		BidanNama: m.BidanNama, AlasanBatal: m.AlasanBatal,
-		DibuatPada: m.CreatedAt.In(wib).Format("2006-01-02 15:04")}
+		DibuatPada: m.CreatedAt.In(wib).Format("2006-01-02 15:04"),
+		AnakID:     m.AnakID, Version: m.Version, UpdatedAt: m.UpdatedAt.Format(time.RFC3339Nano)}
 	if m.DibatalkanPada != nil {
 		out.DibatalkanPada = m.DibatalkanPada.In(wib).Format("2006-01-02 15:04")
 	}
@@ -618,4 +622,177 @@ func (s *RujukanService) DetailOrangTua(userID uint, id uuid.UUID) (*RujukanDeta
 		return nil, terlarang("rujukan ini bukan untuk anak Anda")
 	}
 	return s.detail(m), nil
+}
+
+// ---------------------------------------------------------------- delta sync (offline-first)
+
+// RujukanSyncInput: isian rujukan dari antrean HP bidan (POST /sync/push, tabel "rujukan").
+type RujukanSyncInput struct {
+	AnakID    uuid.UUID `json:"anak_id"`
+	Tanggal   string    `json:"tanggal"` // YYYY-MM-DD: hari bidan membuat surat di HP
+	Keluhan   string    `json:"keluhan"`
+	Diagnosis string    `json:"diagnosis"`
+	Tindakan  string    `json:"tindakan"`
+	Tujuan    string    `json:"tujuan"`
+}
+
+// BatasHariRujukanSync: surat yang dibuat offline harus terkirim dalam sekian hari.
+const BatasHariRujukanSync = 30
+
+// isianRujukan: validasi isian bidan (sama dengan Buat/Ubah online).
+func isianRujukan(keluhan, diagnosis, tindakan, tujuan string) (k, d, t, tu string, err error) {
+	if k, err = wajibTeks(keluhan, 1000, "keluhan"); err != nil {
+		return
+	}
+	if d, err = wajibTeks(diagnosis, 500, "diagnosis"); err != nil {
+		return
+	}
+	if t, err = batasTeks(tindakan, 1000, "tindakan yang sudah dilakukan"); err != nil {
+		return
+	}
+	tu, err = wajibTeks(tujuan, 200, "tujuan rujukan")
+	return
+}
+
+// tanggalSuratSync: tanggal surat dari HP; tidak boleh di masa depan dan tidak lebih
+// lama dari BatasHariRujukanSync hari. Kosong / tidak valid = hari ini.
+func tanggalSuratSync(v string) (time.Time, error) {
+	hi := hariIni()
+	t, err := time.Parse("2006-01-02", strings.TrimSpace(v))
+	if err != nil {
+		return hi, nil
+	}
+	t = tglSaja(t)
+	if t.After(hi) {
+		return hi, nil
+	}
+	if hi.Sub(t) > time.Duration(BatasHariRujukanSync)*24*time.Hour {
+		return hi, validasi("rujukan dibuat lebih dari %d hari lalu dan belum terkirim; buat ulang rujukan saat online", BatasHariRujukanSync)
+	}
+	return t, nil
+}
+
+// SimpanSync: buat atau ubah rujukan dari antrean HP.
+//   - belum ada di server  -> dibuat dengan UUID dari HP; nomor surat & salinan data anak
+//     dibuat server saat diterima; orang tua diberi notifikasi.
+//   - sudah ada            -> diubah (aturan version sama dengan pengukuran/pemeriksaan),
+//     hanya selama status masih "dirujuk".
+//
+// Saat ditolak (konflik/dikunci), data rujukan terbaru di server ikut dikembalikan.
+func (s *RujukanService) SimpanSync(bidanID uint, pos string, in RujukanSyncInput, opsi OpsiSync) (*RujukanDetail, error) {
+	if pos == "" {
+		return nil, terlarang("akun belum terhubung ke posyandu")
+	}
+	if opsi.ID == uuid.Nil {
+		return nil, validasi("id rujukan dari HP wajib diisi")
+	}
+	keluhan, diagnosis, tindakan, tujuan, err := isianRujukan(in.Keluhan, in.Diagnosis, in.Tindakan, in.Tujuan)
+	if err != nil {
+		return nil, err
+	}
+
+	m, err := s.repo.GetSemua(opsi.ID)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return s.buatSync(bidanID, pos, in, opsi, keluhan, diagnosis, tindakan, tujuan)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if m.Posyandu != pos {
+		return nil, terlarang("rujukan milik posyandu lain")
+	}
+	if m.DeletedAt.Valid {
+		return nil, ErrSinkron{Status: models.StatusDataDikunci, Pesan: "rujukan ini sudah dihapus"}
+	}
+	if in.AnakID != uuid.Nil && in.AnakID != m.AnakID {
+		return s.detail(m), validasi("anak pada rujukan tidak dapat diganti")
+	}
+	if err := aturanVersiSync(m.ID, m.Version, m.PerangkatAsal, &opsi, "rujukan"); err != nil {
+		return s.detail(m), err
+	}
+	sama := keluhan == m.Keluhan && diagnosis == m.Diagnosis && tindakan == m.Tindakan && tujuan == m.Tujuan
+	if sama && opsi.Version == m.Version {
+		return s.detail(m), nil // kirim ulang dari HP yang sama
+	}
+	if m.Status != models.StatusRujukanDirujuk {
+		return s.detail(m), ErrSinkron{Status: models.StatusDataDikunci,
+			Pesan: "rujukan yang sudah selesai atau dibatalkan tidak dapat diubah"}
+	}
+	m.Keluhan, m.Diagnosis, m.Tindakan, m.Tujuan = keluhan, diagnosis, tindakan, tujuan
+	if opsi.Version > m.Version {
+		m.Version = opsi.Version
+	}
+	dev := opsi.Perangkat
+	m.PerangkatAsal = &dev
+	m.StatusData = models.StatusDataTersinkron
+	if err := s.repo.Simpan(m); err != nil {
+		return nil, err
+	}
+	if s.notif != nil && !sama {
+		go s.notif.RujukanDiubah(m, bidanID)
+	}
+	return s.detail(m), nil
+}
+
+func (s *RujukanService) buatSync(bidanID uint, pos string, in RujukanSyncInput, opsi OpsiSync,
+	keluhan, diagnosis, tindakan, tujuan string) (*RujukanDetail, error) {
+	if in.AnakID == uuid.Nil {
+		return nil, validasi("pilih anak yang akan dirujuk")
+	}
+	a, err := s.cekAnakPosyandu(in.AnakID, pos)
+	if err != nil {
+		return nil, err
+	}
+	tanggal, err := tanggalSuratSync(in.Tanggal)
+	if err != nil {
+		return nil, err
+	}
+	data, err := s.dataAnak(a)
+	if err != nil {
+		return nil, err
+	}
+	js, _ := json.Marshal(data)
+	dev := opsi.Perangkat
+	m := &models.Rujukan{
+		ID: opsi.ID, Posyandu: pos, AnakID: a.ID, BidanID: bidanID, BidanNama: s.repo.NamaUser(bidanID),
+		Tanggal: tanggal, NamaAnak: a.Nama, DataAnak: string(js),
+		Keluhan: keluhan, Diagnosis: diagnosis, Tindakan: tindakan, Tujuan: tujuan,
+		Status: models.StatusRujukanDirujuk, StatusData: models.StatusDataTersinkron,
+		Version: 1, PerangkatAsal: &dev,
+	}
+	if err := s.repo.Buat(m); err != nil {
+		return nil, err
+	}
+	if s.notif != nil {
+		go s.notif.RujukanDibuat(a, m, bidanID)
+	}
+	return s.detail(m), nil
+}
+
+// DataAnakSync: data anak untuk form rujukan (identitas, orang tua, pemeriksaan
+// terakhir) agar bidan dapat mencari anak dan mengisi rujukan saat offline.
+// Anak yang gagal dibaca dilewati (tidak menggagalkan seluruh sinkron).
+func (s *RujukanService) DataAnakSync(ids []uuid.UUID) []DataAnakRujukan {
+	out := make([]DataAnakRujukan, 0, len(ids))
+	for _, id := range ids {
+		a, err := s.repo.GetAnak(id)
+		if err != nil {
+			continue
+		}
+		d, err := s.dataAnak(a)
+		if err != nil || d == nil {
+			continue
+		}
+		out = append(out, *d)
+	}
+	return out
+}
+
+// DetailSync: rujukan untuk GET /sync/pull (detail lengkap, termasuk salinan data anak).
+func (s *RujukanService) DetailSync(list []models.Rujukan) []RujukanDetail {
+	out := make([]RujukanDetail, 0, len(list))
+	for i := range list {
+		out = append(out, *s.detail(&list[i]))
+	}
+	return out
 }

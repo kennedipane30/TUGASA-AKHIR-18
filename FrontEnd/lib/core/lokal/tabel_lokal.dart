@@ -3,7 +3,7 @@ import 'package:drift/drift.dart';
 /// Tabel database lokal (drift, SQLite terenkripsi).
 ///
 /// Data salinan server (jadwal, anak, pendaftaran) diisi dari GET /sync/pull.
-/// Data yang dicatat di HP (pengukuran kader, pemeriksaan bidan) punya
+/// Data yang dicatat di HP (pengukuran kader, pemeriksaan & rujukan bidan) punya
 /// status_data: pending | tersinkron | gagal.
 ///
 /// Waktu dari server disimpan sebagai teks ISO-8601 (apa adanya dari server).
@@ -136,6 +136,64 @@ class PemeriksaanLokal extends Table {
 
   @override
   String get tableName => 'pemeriksaan_lokal';
+}
+
+/// Status surat rujukan (sama dengan server).
+class StatusRujukan {
+  StatusRujukan._();
+  static const dirujuk = 'dirujuk';
+  static const selesai = 'selesai';
+  static const dibatalkan = 'dibatalkan';
+}
+
+@DataClassName('RujukanRow')
+class RujukanLokal extends Table {
+  TextColumn get id => text()(); // UUID dibuat di HP (atau dari server)
+  TextColumn get anakId => text()();
+  TextColumn get namaAnak => text().withDefault(const Constant(''))();
+  // Nomor surat diberikan server saat sinkron; kosong = belum terkirim.
+  TextColumn get nomor => text().withDefault(const Constant(''))();
+  TextColumn get tanggal => text()(); // YYYY-MM-DD
+  TextColumn get posyandu => text().withDefault(const Constant(''))();
+  TextColumn get status => text().withDefault(const Constant(StatusRujukan.dirujuk))();
+  TextColumn get keluhan => text().withDefault(const Constant(''))();
+  TextColumn get diagnosis => text().withDefault(const Constant(''))();
+  TextColumn get tindakan => text().withDefault(const Constant(''))();
+  TextColumn get tujuan => text().withDefault(const Constant(''))();
+  // Detail lengkap dari server (RujukanDetail: data_anak, rujukan_balik, dst) sebagai JSON.
+  TextColumn get detailServerJson => text().nullable()();
+
+  IntColumn get version => integer().withDefault(const Constant(1))();
+  TextColumn get statusData =>
+      text().withDefault(const Constant(StatusLokal.pending))();
+  TextColumn get statusServer => text().nullable()();
+  TextColumn get pesanSync => text().nullable()();
+  // Data terbaru di server (JSON) saat konflik/dikunci, untuk "pakai data server".
+  TextColumn get dataServerJson => text().nullable()();
+  IntColumn get diubahLokal => integer()();
+  TextColumn get updatedAt => text().withDefault(const Constant(''))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  String get tableName => 'rujukan_lokal';
+}
+
+/// Data anak untuk form rujukan (DataAnakRujukan server: identitas, orang tua,
+/// alamat, pemeriksaan terakhir), agar bidan dapat mencari anak & mengisi
+/// rujukan saat offline. Hanya diisi untuk akun bidan.
+@DataClassName('AnakRujukanRow')
+class AnakRujukanLokal extends Table {
+  TextColumn get anakId => text()();
+  TextColumn get dataJson => text().withDefault(const Constant('{}'))();
+  IntColumn get disimpan => integer()(); // epoch ms saat diterima dari server
+
+  @override
+  Set<Column> get primaryKey => {anakId};
+
+  @override
+  String get tableName => 'anak_rujukan_lokal';
 }
 
 /// Info sinkron: kunci-nilai (mis. waktu pull terakhir = jam server).

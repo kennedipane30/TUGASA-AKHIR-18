@@ -259,8 +259,14 @@ class SinkronService {
       final rows = await _db.pengukuranPending(batas: batas);
       return rows.map(_db.itemPushPengukuran).toList();
     }
-    final rows = await _db.pemeriksaanPending(batas: batas);
-    return rows.map(_db.itemPushPemeriksaan).toList();
+    // Bidan: pemeriksaan & rujukan digabung, data lama lebih dulu.
+    final periksa = await _db.pemeriksaanPending(batas: batas);
+    final rujuk = await _db.rujukanPending(batas: batas);
+    final antrean = <(int, Map<String, dynamic>)>[
+      for (final x in periksa) (x.diubahLokal, _db.itemPushPemeriksaan(x)),
+      for (final x in rujuk) (x.diubahLokal, _db.itemPushRujukan(x)),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    return antrean.take(batas).map((x) => x.$2).toList();
   }
 
   Future<bool> _sehat() async {
@@ -312,8 +318,16 @@ class SinkronService {
     }
   }
 
+  /// Naikkan bila isi pull bertambah (mis. 2 = rujukan & data anak rujukan):
+  /// HP yang sudah pernah sinkron akan melakukan sinkron penuh sekali.
+  static const _versiPull = '2';
+  static const _infoVersiPull = 'versi_pull';
+
   Future<_HasilPush?> _pull(Map<String, String> header) async {
     try {
+      if (await _db.bacaInfo(_infoVersiPull) != _versiPull) {
+        await _db.hapusInfo(LocalDatabase.infoPullTerakhir);
+      }
       final since = await _db.bacaInfo(LocalDatabase.infoPullTerakhir);
       final r = await _dio.get(
         '/sync/pull',
@@ -327,6 +341,7 @@ class SinkronService {
       final d = _isi(r.data);
       if (d is! Map) return null;
       await _db.terapkanPull(Map<String, dynamic>.from(d));
+      await _db.simpanInfo(_infoVersiPull, _versiPull);
       return _HasilPush.ok;
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) return _HasilPush.sesiBerakhir;

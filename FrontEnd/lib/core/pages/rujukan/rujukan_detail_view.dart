@@ -68,6 +68,35 @@ class ChipStatusRujukan extends StatelessWidget {
   }
 }
 
+/// Label status kirim rujukan yang dibuat/diubah di HP.
+/// 'pending' = menunggu sinkron, 'gagal' = gagal terkirim.
+class ChipSinkronRujukan extends StatelessWidget {
+  final String statusSync;
+  const ChipSinkronRujukan(this.statusSync, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final gagal = statusSync == 'gagal';
+    final warna = gagal ? AppColors.merah : AppColors.kuning;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: gagal ? AppColors.merahMuda : AppColors.kuningMuda,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(gagal ? Icons.error_outline : Icons.cloud_upload_outlined, size: 15, color: warna),
+          const SizedBox(width: 5),
+          Text(gagal ? 'Gagal terkirim' : 'Menunggu sinkron',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: warna)),
+        ],
+      ),
+    );
+  }
+}
+
 /// Tombol hijau (isi) / garis (hijau atau merah), tinggi 50, sudut 14.
 class TombolRujukan extends StatelessWidget {
   final String label;
@@ -242,7 +271,7 @@ class RujukanDetailView extends StatelessWidget {
           trailing: ChipStatusRujukan(r.status),
           child: Column(
             children: daftarBarisRujukan([
-              ('Nomor', r.nomor),
+              ('Nomor', r.nomorTampil),
               ('Tanggal', tglRujukan(r.tanggal)),
               ('Tujuan', r.tujuan),
               ('Bidan perujuk', r.bidanNama),
@@ -315,6 +344,10 @@ class KartuRingkasRujukan extends StatelessWidget {
                     ChipStatusRujukan(r.status),
                   ],
                 ),
+                if (r.statusSync.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  ChipSinkronRujukan(r.statusSync),
+                ],
                 const SizedBox(height: 3),
                 Text('${jkRujukan(r.jenisKelamin)}  |  ${r.usiaTeks}',
                     style: const TextStyle(fontSize: 13.5, color: redupRujukan)),
@@ -334,7 +367,7 @@ class KartuRingkasRujukan extends StatelessWidget {
                     const Icon(Icons.description_outlined, size: 16, color: redupRujukan),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Text(r.nomor,
+                      child: Text(r.nomorTampil,
                           style: const TextStyle(fontSize: 13, color: redupRujukan)),
                     ),
                     Text(tglRujukan(r.tanggal),

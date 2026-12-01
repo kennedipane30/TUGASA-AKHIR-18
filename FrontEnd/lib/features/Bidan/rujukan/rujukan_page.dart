@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -6,13 +8,17 @@ import '../../../core/pages/rujukan/rujukan_detail_view.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../service/anak_service.dart';
 import '../../../service/rujukan_service.dart';
+import '../../../service/sinkron_service.dart';
 import 'tambah_rujukan_page.dart';
 import 'detail_rujukan_page.dart';
+import 'rujukan_lokal.dart';
 
 // ============================================================================
 // SURAT RUJUKAN - BIDAN
 // Tab Aktif (dirujuk) / Selesai (selesai & dibatalkan), saran "Perlu Dirujuk",
 // dan tombol Buat Rujukan.
+// Offline-first: tab Aktif dibaca dari HP (termasuk rujukan yang belum
+// terkirim); tab Selesai dari server, atau dari HP saat offline.
 // ============================================================================
 
 class BidanRujukanPage extends StatefulWidget {
@@ -27,13 +33,61 @@ class _BidanRujukanPageState extends State<BidanRujukanPage> {
   int _tab = 0; // 0 aktif, 1 selesai
   List<RujukanRingkas>? _data;
   List<AnakBerisiko> _perlu = [];
+  List<AnakBerisiko> _berisiko = [];
   bool _loading = true;
   String? _error;
+  bool _offline = false;
+  StreamSubscription<List<RujukanRingkas>>? _sub;
 
   @override
   void initState() {
     super.initState();
     _muat();
+    // Kirim rujukan yang belum terkirim & ambil perubahan server.
+    SinkronService.instance.setelahSimpan();
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  void _dengarLokal({required bool aktif}) {
+    _sub?.cancel();
+    _sub = pantauRujukanLokal(aktif: aktif).listen((d) {
+      if (!mounted) return;
+      setState(() {
+        _data = d;
+        _perlu = _saringPerlu(d);
+        _loading = false;
+        _error = null;
+      });
+    }, onError: (Object e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _loading = false;
+      });
+    });
+  }
+
+  // anak yang sudah punya rujukan aktif tidak disarankan lagi
+  List<AnakBerisiko> _saringPerlu(List<RujukanRingkas> aktif) {
+    if (_tab != 0) return [];
+    final sudah = aktif.map((e) => e.anakId).toSet();
+    return _berisiko.where((a) => a.tinggi && !sudah.contains(a.anak.anakId)).toList();
+  }
+
+  Future<void> _muatBerisiko() async {
+    try {
+      final b = await const AnakService('/bidan').berisiko();
+      if (!mounted) return;
+      setState(() {
+        _berisiko = b.anak;
+        _perlu = _saringPerlu(_data ?? []);
+      });
+    } catch (_) {}
   }
 
   Future<void> _muat() async {
@@ -41,30 +95,34 @@ class _BidanRujukanPageState extends State<BidanRujukanPage> {
       _loading = _data == null;
       _error = null;
     });
+    if (_tab == 0) {
+      _offline = false;
+      _dengarLokal(aktif: true);
+      unawaited(_muatBerisiko());
+      return;
+    }
+    _sub?.cancel();
+    _sub = null;
     try {
-      final d = await _svc.daftarBidan(_tab == 0 ? 'aktif' : 'selesai');
-      var perlu = <AnakBerisiko>[];
-      if (_tab == 0) {
-        try {
-          final b = await const AnakService('/bidan').berisiko();
-          // anak yang sudah punya rujukan aktif tidak disarankan lagi
-          final sudah = d.map((e) => e.anakId).toSet();
-          perlu = b.anak.where((a) => a.tinggi && !sudah.contains(a.anak.anakId)).toList();
-        } catch (_) {}
-      }
-      if (!mounted) return;
+      final d = await _svc.daftarBidan('selesai');
+      if (!mounted || _tab != 1) return;
       setState(() {
         _data = d;
-        _perlu = perlu;
+        _perlu = [];
         _loading = false;
+        _offline = false;
       });
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString().replaceFirst('Exception: ', '');
-        _loading = false;
-      });
+      if (!mounted || _tab != 1) return;
+      // Server tidak dapat dihubungi: tampilkan rujukan selesai yang ada di HP.
+      _offline = true;
+      _dengarLokal(aktif: false);
     }
+  }
+
+  Future<void> _segarkan() async {
+    await SinkronService.instance.sinkronSekarang();
+    await _muat();
   }
 
   void _gantiTab(int i) {
@@ -72,6 +130,7 @@ class _BidanRujukanPageState extends State<BidanRujukanPage> {
     setState(() {
       _tab = i;
       _data = null;
+      _perlu = [];
     });
     _muat();
   }
@@ -185,7 +244,7 @@ class _BidanRujukanPageState extends State<BidanRujukanPage> {
             const SizedBox(height: 14),
             SizedBox(
               width: 170,
-              child: TombolRujukan(label: 'Coba Lagi', ikon: Icons.refresh, onTap: _muat),
+              child: TombolRujukan(label: 'Coba Lagi', ikon: Icons.refresh, onTap: _segarkan),
             ),
           ],
         ),
@@ -194,6 +253,12 @@ class _BidanRujukanPageState extends State<BidanRujukanPage> {
     final d = _data ?? [];
     return Column(
       children: [
+        if (_offline)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: Text('Offline: menampilkan rujukan yang tersimpan di HP.',
+                style: TextStyle(fontSize: 13.5, color: redupRujukan)),
+          ),
         _kartuPerlu(),
         if (d.isEmpty)
           Padding(
@@ -238,7 +303,7 @@ class _BidanRujukanPageState extends State<BidanRujukanPage> {
             ),
             Expanded(
               child: RefreshIndicator(
-                onRefresh: _muat,
+                onRefresh: _segarkan,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),

@@ -88,6 +88,44 @@ func (r *SyncRepository) Pemeriksaan(pos string, rg RentangSync) ([]models.Pemer
 	return list, err
 }
 
+// Rujukan: surat rujukan posyandu ini. Sinkron pertama: semua rujukan yang masih
+// aktif (dirujuk) ditambah rujukan sejak tanggal Awal.
+func (r *SyncRepository) Rujukan(pos string, rg RentangSync) ([]models.Rujukan, error) {
+	list := []models.Rujukan{}
+	q := r.db.Unscoped().Where("posyandu = ?", pos)
+	if rg.Since == nil {
+		q = q.Where("(status = ? OR tanggal >= ?)", models.StatusRujukanDirujuk, rg.Awal)
+	}
+	err := rg.berubah(q).Order("tanggal, created_at").Find(&list).Error
+	return list, err
+}
+
+// AnakRujukan: id anak aktif posyandu ini yang data form rujukannya perlu dikirim.
+// Sinkron pertama: semua anak aktif. Delta: anak yang datanya, keluarganya, orang
+// tuanya, pengukurannya, atau pemeriksaan bidannya berubah sejak Since.
+func (r *SyncRepository) AnakRujukan(pos string, rg RentangSync) ([]uuid.UUID, error) {
+	kel := r.db.Model(&models.Keluarga{}).Select("id").Where("posyandu = ?", pos)
+	q := r.db.Model(&models.Anak{}).Where("status = ? AND keluarga_id IN (?)", models.StatusAnakAktif, kel)
+	if rg.Since != nil {
+		s := *rg.Since
+		q = q.Where("(updated_at >= ? OR keluarga_id IN (?) OR keluarga_id IN (?) OR id IN (?) OR id IN (?))",
+			s,
+			r.db.Unscoped().Model(&models.Keluarga{}).Select("id").
+				Where("updated_at >= ? OR deleted_at >= ?", s, s),
+			r.db.Unscoped().Model(&models.OrangTua{}).Select("keluarga_id").
+				Where("updated_at >= ? OR deleted_at >= ?", s, s),
+			r.db.Unscoped().Model(&models.Pengukuran{}).Select("anak_id").
+				Where("updated_at >= ? OR deleted_at >= ?", s, s),
+			r.db.Unscoped().Table("pemeriksaan_bidan pb").Select("p.anak_id").
+				Joins("JOIN pendaftaran p ON p.id = pb.pendaftaran_id").
+				Where("pb.updated_at >= ? OR pb.deleted_at >= ?", s, s),
+		)
+	}
+	ids := []uuid.UUID{}
+	err := q.Order("nama").Pluck("id", &ids).Error
+	return ids, err
+}
+
 // Anak: anak dari keluarga posyandu ini (termasuk yang diarsipkan).
 func (r *SyncRepository) Anak(pos string, rg RentangSync) ([]models.Anak, error) {
 	list := []models.Anak{}

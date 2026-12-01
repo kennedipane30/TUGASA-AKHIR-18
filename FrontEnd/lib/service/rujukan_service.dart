@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../core/config/api_client.dart';
+import '../core/lokal/local_database.dart';
 
 // ============================================================================
 // MODEL & SERVICE RUJUKAN ANAK (bidan & orang tua)
@@ -116,6 +117,10 @@ class RujukanRingkas {
   final String id, nomor, anakId, namaAnak, jenisKelamin, usiaTeks, diagnosis, tujuan, status;
   final DateTime? tanggal;
 
+  /// Status kirim data HP (rujukan offline): '' = sudah di server,
+  /// 'pending' = menunggu sinkron, 'gagal' = ditolak server.
+  final String statusSync;
+
   RujukanRingkas.fromJson(Map<String, dynamic> j)
       : id = _s(j['id']),
         nomor = _s(j['nomor']),
@@ -126,7 +131,11 @@ class RujukanRingkas {
         diagnosis = _s(j['diagnosis']),
         tujuan = _s(j['tujuan']),
         status = _s(j['status']),
-        tanggal = _tgl(j['tanggal']);
+        tanggal = _tgl(j['tanggal']),
+        statusSync = _s(j['status_sync']);
+
+  /// Nomor surat; belum ada selama rujukan belum terkirim ke server.
+  String get nomorTampil => nomor.isEmpty ? 'Nomor menunggu sinkron' : nomor;
 }
 
 class RujukanBalik {
@@ -149,8 +158,19 @@ class RujukanDetail {
   final String alasanBatal;
   final DateTime? dibatalkanPada;
 
+  /// Status kirim data HP (rujukan offline): '' = sudah di server,
+  /// 'pending' = menunggu sinkron, 'gagal' = ditolak server.
+  final String statusSync;
+
+  /// Alasan dari server bila gagal (konflik / dikunci / ditolak) dan pesannya.
+  final String statusServer, pesanSync;
+
+  /// JSON asli dari server (untuk memperbarui salinan di HP).
+  final Map<String, dynamic> json;
+
   RujukanDetail.fromJson(Map<String, dynamic> j)
-      : id = _s(j['id']),
+      : json = j,
+        id = _s(j['id']),
         nomor = _s(j['nomor']),
         posyandu = _s(j['posyandu']),
         status = _s(j['status']),
@@ -163,7 +183,19 @@ class RujukanDetail {
         bidanNama = _s(j['bidan_nama']),
         balik = j['rujukan_balik'] is Map ? RujukanBalik.fromJson(_m(j['rujukan_balik'])) : null,
         alasanBatal = _s(j['alasan_batal']),
-        dibatalkanPada = _waktu(j['dibatalkan_pada']);
+        dibatalkanPada = _waktu(j['dibatalkan_pada']),
+        statusSync = _s(j['status_sync']),
+        statusServer = _s(j['status_server']),
+        pesanSync = _s(j['pesan_sync']);
+
+  /// Sudah diterima server (punya nomor surat & tidak ada perubahan HP tertunda).
+  bool get tersinkron => statusSync.isEmpty;
+  bool get menungguSinkron => statusSync == 'pending';
+  bool get gagalSinkron => statusSync == 'gagal';
+  bool get adaNomor => nomor.isNotEmpty;
+
+  /// Nomor surat; belum ada selama rujukan belum terkirim ke server.
+  String get nomorTampil => nomor.isEmpty ? 'Nomor menunggu sinkron' : nomor;
 
   bool get aktif => status == 'dirujuk';
   bool get selesai => status == 'selesai';
@@ -232,11 +264,44 @@ class RujukanService {
   Future<List<RujukanRingkas>> daftarBidan(String status) async =>
       _l(await _get('/bidan/rujukan', {'status': status})).map(RujukanRingkas.fromJson).toList();
 
-  Future<List<AnakCariRujukan>> cariAnak(String kata) async =>
-      _l(await _get('/bidan/rujukan-anak', {'cari': kata})).map(AnakCariRujukan.fromJson).toList();
+  /// Cari anak di server; saat offline / server tidak terjangkau memakai data di HP.
+  Future<List<AnakCariRujukan>> cariAnak(String kata) async {
+    try {
+      final res = await ApiClient.dio.get('/bidan/rujukan-anak',
+          queryParameters: {'cari': kata},
+          options: Options(receiveTimeout: const Duration(seconds: 20)));
+      return _l(_data(res.data)).map(AnakCariRujukan.fromJson).toList();
+    } on DioException catch (e) {
+      if (!_galatJaringan(e)) throw Exception(_pesanError(e));
+      final lokal = await LocalDatabase.instance.cariAnakRujukanLokal(kata);
+      return lokal.map(AnakCariRujukan.fromJson).toList();
+    }
+  }
 
-  Future<DataAnakRujukan> dataAnak(String anakId) async =>
-      DataAnakRujukan.fromJson(_m(await _get('/bidan/rujukan-anak/$anakId')));
+  /// Data anak untuk form; saat offline / server tidak terjangkau memakai data di HP.
+  Future<DataAnakRujukan> dataAnak(String anakId) async {
+    try {
+      final res = await ApiClient.dio.get('/bidan/rujukan-anak/$anakId',
+          options: Options(receiveTimeout: const Duration(seconds: 20)));
+      return DataAnakRujukan.fromJson(_m(_data(res.data)));
+    } on DioException catch (e) {
+      if (!_galatJaringan(e)) throw Exception(_pesanError(e));
+      final lokal = await LocalDatabase.instance.dataAnakRujukanLokal(anakId);
+      if (lokal == null) {
+        throw Exception('Data anak belum tersimpan di HP. Sambungkan internet lalu coba lagi.');
+      }
+      return DataAnakRujukan.fromJson(lokal);
+    }
+  }
+
+  /// Galat koneksi (tanpa jawaban server): boleh pakai data lokal.
+  bool _galatJaringan(DioException e) {
+    if (e.response != null) {
+      final kode = e.response!.statusCode ?? 0;
+      return kode == 502 || kode == 503 || kode == 504;
+    }
+    return e.type != DioExceptionType.cancel && e.type != DioExceptionType.badCertificate;
+  }
 
   Future<RujukanDetail> buat({
     required String anakId,

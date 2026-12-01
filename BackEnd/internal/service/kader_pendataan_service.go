@@ -17,9 +17,11 @@ import (
 //
 //   - hanya bila ada sesi posyandu HARI INI yang belum selesai
 //   - cari berdasarkan nama anak ATAU nama orang tua
-//   - anak yang sudah terdaftar (daftar online) atau sudah check-in
-//     TIDAK dapat didaftarkan lagi
+//   - anak yang sudah check-in TIDAK dapat didaftarkan lagi
+//   - anak yang sudah terdaftar online (belum check-in): kader langsung
+//     meng-check-in-kan dengan nomor antrean yang sudah dimiliki
 //   - pendaftaran baru: langsung check-in + nomor antrean berikutnya
+//   Setelah check-in, anak langsung muncul di antrean pendataan kader & bidan.
 // ============================================================================
 
 const (
@@ -132,13 +134,15 @@ func (s *JadwalService) CariAnakSesi(pos, kata string) (*SesiDaftarAnak, error) 
 			NamaIbu:      r.NamaIbu,
 			Status:       st,
 			NomorAntrean: nomor,
-			BolehDaftar:  st == statusBelumTerdaftar,
+			// Belum terdaftar -> didaftarkan; terdaftar online -> langsung di-check-in.
+			BolehDaftar: st != statusSudahCheckin,
 		})
 	}
 	return out, nil
 }
 
-// DaftarkanAnak: daftarkan anak ke sesi hari ini dan langsung check-in.
+// DaftarkanAnak: daftarkan anak ke sesi hari ini dan langsung check-in (anak yang
+// sudah terdaftar online cukup di-check-in), sehingga langsung masuk antrean pendataan.
 func (s *JadwalService) DaftarkanAnak(kaderID uint, pos string, anakID uuid.UUID) (*HasilDaftarAnak, error) {
 	pos, err := posKader(pos)
 	if err != nil {
@@ -175,14 +179,21 @@ func (s *JadwalService) DaftarkanAnak(kaderID uint, pos string, anakID uuid.UUID
 		p, err := r.FindPendaftaran(j.ID, a.ID)
 		switch {
 		case err == nil:
-			// sudah terdaftar (online) atau sudah check-in: tidak boleh didaftarkan lagi
-			if p.StatusKehadiran == statusTerdaftar || p.StatusKehadiran == statusSudahCheckin {
-				return konflik("%s sudah terdaftar pada sesi hari ini", a.Nama)
+			switch p.StatusKehadiran {
+			case statusSudahCheckin:
+				return konflik("%s sudah check-in pada sesi hari ini", a.Nama)
+			case statusTerdaftar:
+				// daftar online, belum check-in: langsung check-in, nomor antrean tetap
+				if p.NomorAntrean == nil {
+					n := r.NomorAntreanBerikut(j.ID)
+					p.NomorAntrean = &n
+				}
+			default:
+				// pendaftaran lama yang dibatalkan: dipakai lagi dengan nomor antrean baru
+				n := r.NomorAntreanBerikut(j.ID)
+				p.NomorAntrean = &n
+				p.Sumber = "walk_in"
 			}
-			// pendaftaran lama yang dibatalkan: dipakai lagi dengan nomor antrean baru
-			n := r.NomorAntreanBerikut(j.ID)
-			p.NomorAntrean = &n
-			p.Sumber = "walk_in"
 			p.Version++
 		case errors.Is(err, gorm.ErrRecordNotFound):
 			n := r.NomorAntreanBerikut(j.ID)

@@ -68,6 +68,7 @@ type Rujukan struct {
 	AlasanBatal    string     `gorm:"column:alasan_batal;type:text" json:"alasan_batal"`
 	DibatalkanPada *time.Time `gorm:"column:dibatalkan_pada" json:"dibatalkan_pada"`
 
+	StatusData    string         `gorm:"column:status_data;size:20;not null;default:'tersinkron';index" json:"status_data"`
 	Version       int            `gorm:"column:version;default:1" json:"version"`
 	PerangkatAsal *uuid.UUID     `gorm:"column:perangkat_asal;type:char(36)" json:"perangkat_asal,omitempty"`
 	CreatedAt     time.Time      `json:"created_at"`

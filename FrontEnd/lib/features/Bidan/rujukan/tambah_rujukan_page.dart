@@ -8,11 +8,13 @@ import '../../../core/pages/rujukan/rujukan_detail_view.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../service/rujukan_service.dart';
 import 'detail_rujukan_page.dart';
+import 'rujukan_lokal.dart';
 
 // ============================================================================
 // TAMBAH RUJUKAN - BIDAN
 // Cari & pilih anak -> data anak otomatis -> isi keluhan, diagnosis,
-// tindakan, tujuan -> simpan (surat bernomor + notifikasi ke orang tua).
+// tindakan, tujuan -> simpan di HP lebih dulu, lalu dikirim otomatis saat online
+// (server memberi nomor surat + notifikasi ke orang tua).
 // ============================================================================
 
 class TambahRujukanPage extends StatefulWidget {
@@ -144,7 +146,8 @@ class _TambahRujukanPageState extends State<TambahRujukanPage> {
       builder: (ctx) => AlertDialog(
         title: const Text('Buat Surat Rujukan?'),
         content: Text('${a.nama} akan dirujuk ke ${_tujuan.text.trim()}. '
-            'Orang tua akan menerima notifikasi dan dapat mengunduh surat rujukan.'),
+            'Surat disimpan di HP dan dikirim otomatis saat online. Setelah terkirim, '
+            'surat mendapat nomor dan orang tua menerima notifikasi.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Periksa Lagi')),
           TextButton(
@@ -157,18 +160,18 @@ class _TambahRujukanPageState extends State<TambahRujukanPage> {
     if (ok != true) return;
     setState(() => _menyimpan = true);
     try {
-      final r = await _svc.buat(
-        anakId: a.anakId,
+      final id = await buatRujukanLokal(
+        anak: a,
         keluhan: _keluhan.text.trim(),
         diagnosis: _diagnosis.text.trim(),
         tindakan: _tindakan.text.trim(),
         tujuan: _tujuan.text.trim(),
       );
       if (!mounted) return;
-      _snack('Surat rujukan ${r.nomor} berhasil dibuat');
+      _snack('Surat rujukan tersimpan. Dikirim otomatis saat online.');
       await Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => DetailRujukanBidanPage(id: r.id)),
+        MaterialPageRoute(builder: (_) => DetailRujukanBidanPage(id: id)),
         result: true,
       );
     } catch (e) {

@@ -1,16 +1,25 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/pages/rekap/rekap_posyandu_page.dart';
 import '../../../core/pages/rujukan/rujukan_detail_view.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../service/rujukan_service.dart';
+import '../../../service/sinkron_service.dart';
+import '../../auth/auth_provider.dart';
 import 'edit_rujukan_page.dart';
+import 'rujukan_lokal.dart';
 
 // ============================================================================
 // DETAIL RUJUKAN - BIDAN
 // Lihat surat, unduh/bagikan PDF, edit rujukan (selama aktif), catat atau
 // ubah hasil rujukan (rujukan balik), batalkan, atau hapus rujukan.
+// Offline-first: detail dibaca dari HP; edit tersimpan di HP lalu dikirim
+// otomatis. PDF tersedia setelah surat terkirim (punya nomor). Catat hasil,
+// batal, dan hapus perlu internet.
 // ============================================================================
 
 class DetailRujukanBidanPage extends StatefulWidget {
@@ -22,18 +31,27 @@ class DetailRujukanBidanPage extends StatefulWidget {
 }
 
 class _DetailRujukanBidanPageState extends State<DetailRujukanBidanPage> {
-  final _svc = const RujukanService();
   RujukanDetail? _data;
   bool _loading = true;
   String? _error;
   bool _berubah = false;
   bool _mengunduh = false;
   bool _membagikan = false;
+  bool _keluar = false;
+  StreamSubscription<RujukanDetail?>? _sub;
+
+  String get _bidanNama => (context.read<AuthProvider>().user?['nama'] ?? '').toString();
 
   @override
   void initState() {
     super.initState();
     _muat();
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
   }
 
   Future<void> _muat() async {
@@ -42,19 +60,49 @@ class _DetailRujukanBidanPageState extends State<DetailRujukanBidanPage> {
       _error = null;
     });
     try {
-      final d = await _svc.detailBidan(widget.id);
+      final d = await ambilDetailRujukan(widget.id, bidanNama: _bidanNama);
       if (!mounted) return;
       setState(() {
         _data = d;
         _loading = false;
       });
+      _dengar();
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString().replaceFirst('Exception: ', '');
+        _error = galatJaringanRujukan(e) || e.toString().contains('terhubung')
+            ? 'Rujukan ini belum tersimpan di HP. Sambungkan internet lalu coba lagi.'
+            : e.toString().replaceFirst('Exception: ', '');
         _loading = false;
       });
     }
+  }
+
+  /// Ikuti perubahan di HP (mis. nomor surat diterima setelah sinkron).
+  void _dengar() {
+    _sub?.cancel();
+    _sub = pantauDetailRujukanLokal(widget.id, bidanNama: _bidanNama).listen((d) {
+      if (!mounted || _keluar) return;
+      if (d == null) {
+        // Dihapus (di server / "pakai data server" tanpa data server).
+        _keluarHalaman();
+        return;
+      }
+      setState(() => _data = d);
+    });
+  }
+
+  void _keluarHalaman() {
+    if (_keluar) return;
+    _keluar = true;
+    _sub?.cancel();
+    if (mounted) Navigator.pop(context, true);
+  }
+
+  Future<void> _segarkan() async {
+    await SinkronService.instance.sinkronSekarang();
+    if (!mounted) return;
+    await _muat();
   }
 
   void _snack(String pesan) {
@@ -62,6 +110,16 @@ class _DetailRujukanBidanPageState extends State<DetailRujukanBidanPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(pesan)));
+  }
+
+  /// Aksi online (catat hasil, batal, hapus) hanya untuk surat yang sudah
+  /// terkirim tanpa perubahan HP yang tertunda.
+  bool _bolehAksiOnline(RujukanDetail d) {
+    if (d.tersinkron && d.adaNomor) return true;
+    _snack(d.gagalSinkron
+        ? 'Selesaikan dulu rujukan yang gagal terkirim (pakai data server atau ubah lagi).'
+        : 'Rujukan belum terkirim ke server. Tunggu sinkron selesai lalu coba lagi.');
+    return false;
   }
 
   Future<void> _unduh() async {
@@ -93,28 +151,64 @@ class _DetailRujukanBidanPageState extends State<DetailRujukanBidanPage> {
   Future<void> _ubahRujukan() async {
     final d = _data;
     if (d == null) return;
-    final r = await Navigator.push<RujukanDetail>(
+    final ok = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => EditRujukanPage(rujukan: d)),
     );
-    if (r == null || !mounted) return;
-    setState(() {
-      _data = r;
-      _berubah = true;
-    });
-    _snack('Rujukan diperbarui. Orang tua mendapat pemberitahuan.');
+    if (ok != true || !mounted) return;
+    _berubah = true;
+    final baru = await detailRujukanLokal(widget.id, bidanNama: _bidanNama);
+    if (!mounted) return;
+    if (baru != null) setState(() => _data = baru);
+    _dengar();
+    _snack('Perubahan tersimpan. Dikirim otomatis saat online.');
   }
 
   Future<void> _hapus() async {
     final d = _data;
     if (d == null) return;
+    // Surat yang belum pernah diterima server cukup dihapus dari HP.
+    if (!d.adaNomor && !d.tersinkron) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Hapus Rujukan?'),
+          content: Text('Surat rujukan untuk ${d.dataAnak.nama} belum terkirim ke server '
+              'dan akan dihapus dari HP.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Kembali')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child:
+                  const Text('Hapus', style: TextStyle(color: AppColors.merah, fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      _keluar = true;
+      await _sub?.cancel();
+      await hapusRujukanBelumTerkirim(d.id);
+      _snack('Rujukan dihapus');
+      if (mounted) Navigator.pop(context, true);
+      return;
+    }
+    if (!_bolehAksiOnline(d)) return;
+    await _sub?.cancel();
+    if (!mounted) return;
     final terhapus = await hapusRujukan(context, d);
-    if (terhapus && mounted) Navigator.pop(context, true);
+    if (terhapus) {
+      _keluar = true;
+      await hapusRujukanDiHp(d.id);
+      if (mounted) Navigator.pop(context, true);
+    } else {
+      _dengar();
+    }
   }
 
   Future<void> _catatHasil() async {
     final d = _data;
-    if (d == null) return;
+    if (d == null || !_bolehAksiOnline(d)) return;
     final hasil = await showModalBottomSheet<RujukanDetail>(
       context: context,
       isScrollControlled: true,
@@ -123,6 +217,8 @@ class _DetailRujukanBidanPageState extends State<DetailRujukanBidanPage> {
       builder: (_) => _FormHasilRujukan(rujukan: d),
     );
     if (hasil == null || !mounted) return;
+    await simpanJawabanRujukan(hasil);
+    if (!mounted) return;
     setState(() {
       _data = hasil;
       _berubah = true;
@@ -132,7 +228,7 @@ class _DetailRujukanBidanPageState extends State<DetailRujukanBidanPage> {
 
   Future<void> _batalkan() async {
     final d = _data;
-    if (d == null) return;
+    if (d == null || !_bolehAksiOnline(d)) return;
     final alasan = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
@@ -166,7 +262,8 @@ class _DetailRujukanBidanPageState extends State<DetailRujukanBidanPage> {
       return;
     }
     try {
-      final r = await _svc.batal(d.id, teks);
+      final r = await const RujukanService().batal(d.id, teks);
+      await simpanJawabanRujukan(r);
       if (!mounted) return;
       setState(() {
         _data = r;
@@ -178,9 +275,95 @@ class _DetailRujukanBidanPageState extends State<DetailRujukanBidanPage> {
     }
   }
 
+  Future<void> _pakaiDataServer() async {
+    final d = _data;
+    if (d == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Pakai Data Server?'),
+        content: Text(d.adaNomor
+            ? 'Perubahan di HP dibuang dan surat kembali seperti data di server.'
+            : 'Surat ini belum ada di server. Surat di HP akan dihapus.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Kembali')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Ya, Pakai Data Server', style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    _berubah = true;
+    await pakaiDataServerRujukan(d.id);
+    _snack('Rujukan di HP diganti dengan data server.');
+  }
+
+  /// Keterangan status kirim (menunggu sinkron / gagal terkirim).
+  Widget _kartuSinkron(RujukanDetail d) {
+    if (d.tersinkron) return const SizedBox.shrink();
+    final gagal = d.gagalSinkron;
+    final warna = gagal ? AppColors.merah : AppColors.kuning;
+    final dikunci = d.statusServer == 'dikunci';
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: gagal ? AppColors.merahMuda : AppColors.kuningMuda,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: warna, width: 1.2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(gagal ? Icons.error_outline : Icons.cloud_upload_outlined, color: warna),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(gagal ? 'Gagal terkirim' : 'Menunggu sinkron',
+                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: warna)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            gagal
+                ? (d.pesanSync.isNotEmpty ? d.pesanSync : 'Rujukan ditolak server.')
+                : 'Rujukan tersimpan di HP dan dikirim otomatis saat online. '
+                    'Nomor surat dan PDF tersedia setelah terkirim.',
+            style: const TextStyle(fontSize: 14, color: teksRujukan, height: 1.35),
+          ),
+          if (gagal) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton(
+                  onPressed: _pakaiDataServer,
+                  style: TextButton.styleFrom(foregroundColor: AppColors.hijau),
+                  child: const Text('Pakai data server', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                if (!dikunci && d.aktif)
+                  TextButton(
+                    onPressed: _ubahRujukan,
+                    style: TextButton.styleFrom(foregroundColor: AppColors.hijau),
+                    child: const Text('Ubah lagi', style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _footer() {
     final d = _data;
     if (d == null || _loading) return const SizedBox.shrink();
+    final adaPdf = d.adaNomor;
     return SafeArea(
       top: false,
       child: Padding(
@@ -223,6 +406,12 @@ class _DetailRujukanBidanPageState extends State<DetailRujukanBidanPage> {
               ),
               const SizedBox(height: 10),
             ],
+            if (!adaPdf)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Text('PDF dapat diunduh setelah surat terkirim dan mendapat nomor.',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: redupRujukan)),
+              ),
             Row(
               children: [
                 Expanded(
@@ -231,7 +420,7 @@ class _DetailRujukanBidanPageState extends State<DetailRujukanBidanPage> {
                     ikon: Icons.share_outlined,
                     isi: false,
                     proses: _membagikan,
-                    onTap: _bagikan,
+                    onTap: adaPdf ? _bagikan : null,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -241,7 +430,7 @@ class _DetailRujukanBidanPageState extends State<DetailRujukanBidanPage> {
                     ikon: Icons.download_rounded,
                     isi: !d.aktif,
                     proses: _mengunduh,
-                    onTap: _unduh,
+                    onTap: adaPdf ? _unduh : null,
                   ),
                 ),
               ],
@@ -258,7 +447,7 @@ class _DetailRujukanBidanPageState extends State<DetailRujukanBidanPage> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) Navigator.pop(context, _berubah);
+        if (!didPop && !_keluar) Navigator.pop(context, _berubah);
       },
       child: Scaffold(
         backgroundColor: AppColors.latar,
@@ -273,7 +462,7 @@ class _DetailRujukanBidanPageState extends State<DetailRujukanBidanPage> {
               headerRekap(context, 'Detail Rujukan'),
               Expanded(
                 child: RefreshIndicator(
-                  onRefresh: _muat,
+                  onRefresh: _segarkan,
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
@@ -292,12 +481,13 @@ class _DetailRujukanBidanPageState extends State<DetailRujukanBidanPage> {
                               const SizedBox(height: 14),
                               SizedBox(
                                 width: 170,
-                                child: TombolRujukan(label: 'Coba Lagi', ikon: Icons.refresh, onTap: _muat),
+                                child: TombolRujukan(label: 'Coba Lagi', ikon: Icons.refresh, onTap: _segarkan),
                               ),
                             ],
                           ),
                         )
                       else if (d != null) ...[
+                        _kartuSinkron(d),
                         RujukanDetailView(d),
                         Wrap(
                           alignment: WrapAlignment.center,

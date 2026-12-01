@@ -10,7 +10,7 @@ import 'package:uuid/uuid.dart';
 import 'kunci_lokal.dart';
 import 'tabel_lokal.dart';
 
-export 'tabel_lokal.dart' show StatusLokal;
+export 'tabel_lokal.dart' show StatusLokal, StatusRujukan;
 
 part 'local_database.g.dart';
 
@@ -22,6 +22,8 @@ part 'local_database.g.dart';
   PendaftaranLokal,
   PengukuranLokal,
   PemeriksaanLokal,
+  RujukanLokal,
+  AnakRujukanLokal,
   InfoSinkron,
 ])
 class LocalDatabase extends _$LocalDatabase {
@@ -35,8 +37,24 @@ class LocalDatabase extends _$LocalDatabase {
   /// Satu koneksi untuk seluruh aplikasi; dibuka saat pertama dipakai.
   static LocalDatabase get instance => _instance ??= LocalDatabase._(_buka());
 
+  // 1: jadwal, anak, pendaftaran, pengukuran, pemeriksaan, info_sinkron
+  // 2: + rujukan_lokal (rujukan bidan offline)
+  // 3: + anak_rujukan_lokal (data anak untuk form rujukan offline)
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 3;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.createTable(rujukanLokal);
+          }
+          if (from < 3) {
+            await m.createTable(anakRujukanLokal);
+          }
+        },
+      );
 
   static const _namaFile = 'posyanducare.db';
 
@@ -237,6 +255,269 @@ class LocalDatabase extends _$LocalDatabase {
         'data': jsonDecode(r.isiJson),
       };
 
+  // ------------------------------------------------------------------ rujukan (bidan)
+
+  /// Simpan surat rujukan di HP lebih dulu (status pending). [id] kosong = surat baru.
+  /// Nomor surat diberikan server saat sinkron. Surat yang sudah selesai /
+  /// dibatalkan tidak dapat diubah (melempar [StateError]).
+  Future<String> simpanRujukan({
+    String? id,
+    required String anakId,
+    String namaAnak = '',
+    String? tanggal,
+    required String keluhan,
+    required String diagnosis,
+    String tindakan = '',
+    required String tujuan,
+  }) {
+    return transaction(() async {
+      final lama = (id == null || id.isEmpty) ? null : await rujukan(id);
+      if (lama != null && lama.status != StatusRujukan.dirujuk) {
+        throw StateError('Rujukan sudah ${lama.status}, tidak dapat diubah');
+      }
+      if (lama != null && lama.anakId != anakId) {
+        throw StateError('Anak pada rujukan tidak dapat diganti');
+      }
+      final rid = lama?.id ?? const Uuid().v4();
+      final version = _versiBaru(lama?.version, lama?.statusData, lama?.dataServerJson);
+      final posyandu = lama?.posyandu ?? await bacaInfo(infoPosyandu) ?? '';
+      await into(rujukanLokal).insertOnConflictUpdate(RujukanLokalCompanion(
+        id: Value(rid),
+        anakId: Value(anakId),
+        namaAnak: Value(namaAnak.trim().isNotEmpty ? namaAnak.trim() : (lama?.namaAnak ?? '')),
+        nomor: Value(lama?.nomor ?? ''),
+        tanggal: Value(lama?.tanggal ?? (tanggal != null && tanggal.isNotEmpty ? tanggal : _hariIni())),
+        posyandu: Value(posyandu),
+        status: const Value(StatusRujukan.dirujuk),
+        keluhan: Value(keluhan.trim()),
+        diagnosis: Value(diagnosis.trim()),
+        tindakan: Value(tindakan.trim()),
+        tujuan: Value(tujuan.trim()),
+        detailServerJson: Value(lama?.detailServerJson),
+        version: Value(version),
+        statusData: const Value(StatusLokal.pending),
+        statusServer: const Value(null),
+        pesanSync: const Value(null),
+        dataServerJson: const Value(null),
+        diubahLokal: Value(DateTime.now().millisecondsSinceEpoch),
+        updatedAt: Value(lama?.updatedAt ?? ''),
+      ));
+      return rid;
+    });
+  }
+
+  Future<RujukanRow?> rujukan(String id) =>
+      (select(rujukanLokal)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+  Stream<RujukanRow?> pantauRujukan(String id) =>
+      (select(rujukanLokal)..where((t) => t.id.equals(id))).watchSingleOrNull();
+
+  /// Daftar rujukan lokal (terbaru dulu). [status] kosong = semua status;
+  /// [cari] mencocokkan nama anak, nomor, diagnosis, atau tujuan.
+  Stream<List<RujukanRow>> pantauDaftarRujukan({String? status, String? anakId, String cari = ''}) {
+    final q = select(rujukanLokal);
+    q.where((t) {
+      Expression<bool> e = const Constant(true);
+      if (status != null && status.isNotEmpty) e = e & t.status.equals(status);
+      if (anakId != null && anakId.isNotEmpty) e = e & t.anakId.equals(anakId);
+      final c = cari.trim();
+      if (c.isNotEmpty) {
+        final pola = '%$c%';
+        e = e &
+            (t.namaAnak.like(pola) |
+                t.nomor.like(pola) |
+                t.diagnosis.like(pola) |
+                t.tujuan.like(pola));
+      }
+      return e;
+    });
+    q.orderBy([
+      (t) => OrderingTerm.desc(t.tanggal),
+      (t) => OrderingTerm.desc(t.diubahLokal),
+    ]);
+    return q.watch();
+  }
+
+  Future<List<RujukanRow>> rujukanPending({int batas = 20}) =>
+      (select(rujukanLokal)
+            ..where((t) => t.statusData.equals(StatusLokal.pending))
+            ..orderBy([(t) => OrderingTerm.asc(t.diubahLokal)])
+            ..limit(batas))
+          .get();
+
+  /// Item untuk POST /sync/push (RujukanSyncInput di server).
+  Map<String, dynamic> itemPushRujukan(RujukanRow r) => {
+        'tabel': 'rujukan',
+        'id': r.id,
+        'version': r.version,
+        'data': {
+          'anak_id': r.anakId,
+          'tanggal': r.tanggal,
+          'keluhan': r.keluhan,
+          'diagnosis': r.diagnosis,
+          'tindakan': r.tindakan,
+          'tujuan': r.tujuan,
+        },
+      };
+
+  /// Simpan jawaban server (catat balik / batal / buat online) sebagai salinan HP.
+  Future<void> simpanRujukanServer(Map<String, dynamic> detail) async {
+    if ((detail['id']?.toString() ?? '').isEmpty) return;
+    await into(rujukanLokal).insertOnConflictUpdate(_rujukanDariServer(detail));
+  }
+
+  /// Hapus salinan rujukan di HP (setelah dihapus di server).
+  Future<void> hapusRujukanLokal(String id) =>
+      (delete(rujukanLokal)..where((t) => t.id.equals(id))).go();
+
+  /// Detail server (RujukanDetail) sebagai Map; null bila surat belum pernah terkirim.
+  static Map<String, dynamic>? detailServer(RujukanRow r) {
+    final s = r.detailServerJson == null ? null : jsonDecode(r.detailServerJson!);
+    return s is Map ? Map<String, dynamic>.from(s) : null;
+  }
+
+  // ------------------------------------------------------------------ data anak rujukan (offline)
+
+  /// Cari anak aktif untuk rujukan dari data lokal (bentuk JSON sama dengan
+  /// GET /bidan/rujukan-anak): nama mengandung [kata] atau NIK sama, maks. 20.
+  Future<List<Map<String, dynamic>>> cariAnakRujukanLokal(String kata) async {
+    final k = kata.trim().toLowerCase();
+    final q = select(anakLokal).join([
+      leftOuterJoin(anakRujukanLokal, anakRujukanLokal.anakId.equalsExp(anakLokal.id)),
+    ])
+      ..where(anakLokal.status.equals('aktif'))
+      ..orderBy([OrderingTerm.asc(anakLokal.nama)]);
+    final rows = await q.get();
+    final out = <Map<String, dynamic>>[];
+    for (final r in rows) {
+      final a = r.readTable(anakLokal);
+      final d = _petaJson(r.readTableOrNull(anakRujukanLokal)?.dataJson);
+      final nik = (d['nik'] ?? _petaJson(a.dataJson)['nik'])?.toString() ?? '';
+      if (k.isNotEmpty && !a.nama.toLowerCase().contains(k) && nik != kata.trim()) continue;
+      final ortu = [d['nama_ibu'], d['nama_ayah'], d['nama_wali']]
+          .map((e) => e?.toString().trim() ?? '')
+          .firstWhere((e) => e.isNotEmpty, orElse: () => '');
+      out.add({
+        'anak_id': a.id,
+        'nama': a.nama,
+        'jenis_kelamin': a.jenisKelamin,
+        'usia_teks': usiaTeks(a.tanggalLahir),
+        'nama_orang_tua': ortu,
+      });
+      if (out.length >= 20) break;
+    }
+    return out;
+  }
+
+  /// Data anak untuk form rujukan dari data lokal (bentuk JSON sama dengan
+  /// GET /bidan/rujukan-anak/:id). Usia dihitung ulang hari ini; pengukuran kader
+  /// di HP yang lebih baru dari data server dipakai sebagai pemeriksaan terakhir.
+  /// null bila anak tidak ada di HP.
+  Future<Map<String, dynamic>?> dataAnakRujukanLokal(String anakId) async {
+    final a = await (select(anakLokal)..where((t) => t.id.equals(anakId))).getSingleOrNull();
+    final c = await (select(anakRujukanLokal)..where((t) => t.anakId.equals(anakId)))
+        .getSingleOrNull();
+    if (a == null && c == null) return null;
+
+    final d = <String, dynamic>{};
+    if (c != null) {
+      d.addAll(_petaJson(c.dataJson));
+    } else if (a != null) {
+      final j = _petaJson(a.dataJson);
+      d.addAll({
+        'nik': j['nik'] ?? '',
+        'berat_lahir_kg': j['berat_lahir_kg'],
+        'panjang_lahir_cm': j['panjang_lahir_cm'],
+      });
+    }
+    if (a != null) {
+      d['nama'] = a.nama;
+      d['jenis_kelamin'] = a.jenisKelamin;
+      d['tanggal_lahir'] = a.tanggalLahir;
+    }
+    d['anak_id'] = anakId;
+    final lahir = d['tanggal_lahir']?.toString() ?? '';
+    d['usia_teks'] = usiaTeks(lahir);
+
+    // Pengukuran di HP yang lebih baru dari pemeriksaan terakhir versi server.
+    final ukur = await (select(pengukuranLokal)
+          ..where((t) => t.anakId.equals(anakId))
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.tanggalUkur),
+            (t) => OrderingTerm.desc(t.diubahLokal),
+          ])
+          ..limit(1))
+        .getSingleOrNull();
+    if (ukur != null) {
+      final lama = d['pemeriksaan'] is Map ? d['pemeriksaan'] as Map : null;
+      final tglLama = _tanggal(lama?['tanggal_ukur']);
+      final tglBaru = ukur.tanggalUkur.isNotEmpty
+          ? ukur.tanggalUkur
+          : _tanggalDariEpoch(ukur.diubahLokal);
+      if (lama == null || tglBaru.compareTo(tglLama) > 0) {
+        d['pemeriksaan'] = {
+          'tanggal_ukur': tglBaru,
+          'usia_ukur': usiaTeks(lahir, pada: tglBaru),
+          'bb_kg': ukur.bbKg,
+          'tb_cm': ukur.tbCm,
+          'lila_cm': ukur.lilaCm,
+          'lk_cm': ukur.lingkarKepalaCm,
+          // Status gizi & 2T/BGM dihitung server; belum ada untuk data HP.
+          'status_bbu': '',
+          'status_tbu': '',
+          'status_bbtb': '',
+          'dua_t': false,
+          'bgm': false,
+        };
+        if (ukur.keluhan.trim().isNotEmpty) d['keluhan_terakhir'] = ukur.keluhan.trim();
+      }
+    }
+    return d;
+  }
+
+  /// Usia seperti server (mis. "1 tahun 3 bulan", "5 bulan 2 hari", "12 hari").
+  static String usiaTeks(String tanggalLahir, {String? pada}) {
+    final l = DateTime.tryParse(_tanggal(tanggalLahir));
+    if (l == null) return '';
+    final n = pada == null ? DateTime.now() : (DateTime.tryParse(_tanggal(pada)) ?? DateTime.now());
+    final a = DateTime.utc(l.year, l.month, l.day);
+    final z = DateTime.utc(n.year, n.month, n.day);
+    if (z.isBefore(a)) return '0 hari';
+    var bulan = (z.year - a.year) * 12 + z.month - a.month;
+    if (_tambahBulan(a, bulan).isAfter(z)) bulan--;
+    final hari = z.difference(_tambahBulan(a, bulan)).inDays;
+    final tahun = bulan ~/ 12, sisa = bulan % 12;
+    if (bulan == 0) return '$hari hari';
+    if (tahun == 0 && hari == 0) return '$bulan bulan';
+    if (tahun == 0) return '$bulan bulan $hari hari';
+    if (sisa == 0) return '$tahun tahun';
+    return '$tahun tahun $sisa bulan';
+  }
+
+  /// Tambah bulan; tanggal 29-31 dibatasi ke akhir bulan tujuan.
+  static DateTime _tambahBulan(DateTime a, int bulan) {
+    final total = a.month - 1 + bulan;
+    final y = a.year + (total ~/ 12), m = total % 12 + 1;
+    final akhir = DateTime.utc(y, m + 1, 0).day;
+    return DateTime.utc(y, m, a.day > akhir ? akhir : a.day);
+  }
+
+  static String _tanggalDariEpoch(int ms) {
+    final n = DateTime.fromMillisecondsSinceEpoch(ms);
+    return '${n.year.toString().padLeft(4, '0')}-'
+        '${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
+  }
+
+  static Map<String, dynamic> _petaJson(String? s) {
+    if (s == null || s.isEmpty) return <String, dynamic>{};
+    try {
+      final v = jsonDecode(s);
+      return v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+    } catch (_) {
+      return <String, dynamic>{};
+    }
+  }
+
   // ------------------------------------------------------------------ hasil push
 
   /// Terapkan jawaban POST /sync/push per data.
@@ -307,6 +588,30 @@ class LocalDatabase extends _$LocalDatabase {
               ),
             );
           }
+        } else if (tabel == 'rujukan') {
+          if (status == StatusLokal.tersinkron && data is Map) {
+            await into(rujukanLokal).insertOnConflictUpdate(
+                _rujukanDariServer(Map<String, dynamic>.from(data)));
+          } else if (status == StatusLokal.tersinkron) {
+            await (update(rujukanLokal)..where((t) => t.id.equals(id))).write(
+              RujukanLokalCompanion(
+                statusData: const Value(StatusLokal.tersinkron),
+                statusServer: const Value(null),
+                pesanSync: const Value(null),
+                dataServerJson: const Value(null),
+                version: version == null ? const Value.absent() : Value(version),
+              ),
+            );
+          } else {
+            await (update(rujukanLokal)..where((t) => t.id.equals(id))).write(
+              RujukanLokalCompanion(
+                statusData: const Value(StatusLokal.gagal),
+                statusServer: Value(status),
+                pesanSync: Value(pesan),
+                dataServerJson: Value(data == null ? null : jsonEncode(data)),
+              ),
+            );
+          }
         }
       }
     });
@@ -346,6 +651,21 @@ class LocalDatabase extends _$LocalDatabase {
     });
   }
 
+  /// "Pakai data server" untuk rujukan: buang perubahan HP. Bila server tidak
+  /// punya surat ini (ditolak), salinan HP dihapus.
+  Future<void> pakaiDataServerRujukan(String id) {
+    return transaction(() async {
+      final r = await rujukan(id);
+      if (r == null) return;
+      final s = r.dataServerJson == null ? null : jsonDecode(r.dataServerJson!);
+      await (delete(rujukanLokal)..where((t) => t.id.equals(id))).go();
+      if (s is Map) {
+        await into(rujukanLokal)
+            .insertOnConflictUpdate(_rujukanDariServer(Map<String, dynamic>.from(s)));
+      }
+    });
+  }
+
   // ------------------------------------------------------------------ ringkasan antrean
 
   /// Jumlah data belum terkirim dan waktu data tertua (untuk peringatan di beranda).
@@ -353,23 +673,27 @@ class LocalDatabase extends _$LocalDatabase {
     return customSelect(
       'SELECT '
       '(SELECT COUNT(*) FROM pengukuran_lokal WHERE status_data = ?1) + '
-      '(SELECT COUNT(*) FROM pemeriksaan_lokal WHERE status_data = ?1) AS pending, '
+      '(SELECT COUNT(*) FROM pemeriksaan_lokal WHERE status_data = ?1) + '
+      '(SELECT COUNT(*) FROM rujukan_lokal WHERE status_data = ?1) AS pending, '
       '(SELECT COUNT(*) FROM pengukuran_lokal WHERE status_data = ?2) + '
-      '(SELECT COUNT(*) FROM pemeriksaan_lokal WHERE status_data = ?2) AS gagal, '
+      '(SELECT COUNT(*) FROM pemeriksaan_lokal WHERE status_data = ?2) + '
+      '(SELECT COUNT(*) FROM rujukan_lokal WHERE status_data = ?2) AS gagal, '
       '(SELECT MIN(d) FROM ('
       'SELECT diubah_lokal AS d FROM pengukuran_lokal WHERE status_data = ?1 '
-      'UNION ALL SELECT diubah_lokal AS d FROM pemeriksaan_lokal WHERE status_data = ?1'
+      'UNION ALL SELECT diubah_lokal AS d FROM pemeriksaan_lokal WHERE status_data = ?1 '
+      'UNION ALL SELECT diubah_lokal AS d FROM rujukan_lokal WHERE status_data = ?1'
       ')) AS tertua, '
       // Jumlah hari (sesi) berbeda yang datanya belum terkirim.
       '(SELECT COUNT(DISTINCT h) FROM ('
       "SELECT date(diubah_lokal / 1000, 'unixepoch', 'localtime') AS h FROM pengukuran_lokal WHERE status_data = ?1 "
-      "UNION ALL SELECT date(diubah_lokal / 1000, 'unixepoch', 'localtime') AS h FROM pemeriksaan_lokal WHERE status_data = ?1"
+      "UNION ALL SELECT date(diubah_lokal / 1000, 'unixepoch', 'localtime') AS h FROM pemeriksaan_lokal WHERE status_data = ?1 "
+      "UNION ALL SELECT date(diubah_lokal / 1000, 'unixepoch', 'localtime') AS h FROM rujukan_lokal WHERE status_data = ?1"
       ')) AS sesi',
       variables: [
         Variable.withString(StatusLokal.pending),
         Variable.withString(StatusLokal.gagal),
       ],
-      readsFrom: {pengukuranLokal, pemeriksaanLokal},
+      readsFrom: {pengukuranLokal, pemeriksaanLokal, rujukanLokal},
     ).watchSingle().map((r) {
       final tertua = r.readNullable<int>('tertua');
       return RingkasanAntrean(
@@ -402,6 +726,10 @@ class LocalDatabase extends _$LocalDatabase {
         await (delete(pemeriksaanLokal)
               ..where((t) => t.statusData.equals(StatusLokal.tersinkron)))
             .go();
+        await (delete(rujukanLokal)
+              ..where((t) => t.statusData.equals(StatusLokal.tersinkron)))
+            .go();
+        await delete(anakRujukanLokal).go();
       }
 
       await batch((b) {
@@ -413,6 +741,16 @@ class LocalDatabase extends _$LocalDatabase {
         }
         for (final p in _daftarMap(d['pendaftaran'])) {
           b.insert(pendaftaranLokal, _pendaftaranDariServer(p),
+              mode: InsertMode.insertOrReplace);
+        }
+        final sekarang = DateTime.now().millisecondsSinceEpoch;
+        for (final a in _daftarMap(d['anak_rujukan'])) {
+          final id = a['anak_id']?.toString() ?? '';
+          if (id.isEmpty) continue;
+          b.insert(
+              anakRujukanLokal,
+              AnakRujukanLokalCompanion.insert(
+                  anakId: id, dataJson: Value(jsonEncode(a)), disimpan: sekarang),
               mode: InsertMode.insertOrReplace);
         }
       });
@@ -442,6 +780,13 @@ class LocalDatabase extends _$LocalDatabase {
         await into(pemeriksaanLokal).insertOnConflictUpdate(c);
       }
 
+      final rujukanBelumTerkirim = await _rujukanBelumTerkirim();
+      for (final r in _daftarMap(d['rujukan'])) {
+        final id = r['id']?.toString() ?? '';
+        if (id.isEmpty || rujukanBelumTerkirim.contains(id)) continue;
+        await into(rujukanLokal).insertOnConflictUpdate(_rujukanDariServer(r));
+      }
+
       for (final x in _daftarMap(d['dihapus'])) {
         final id = x['id']?.toString() ?? '';
         switch (x['tabel']) {
@@ -449,6 +794,7 @@ class LocalDatabase extends _$LocalDatabase {
             await (delete(jadwalLokal)..where((t) => t.id.equals(id))).go();
           case 'anak':
             await (delete(anakLokal)..where((t) => t.id.equals(id))).go();
+            await (delete(anakRujukanLokal)..where((t) => t.anakId.equals(id))).go();
           case 'pendaftaran':
             await (delete(pendaftaranLokal)..where((t) => t.id.equals(id))).go();
           case 'pengukuran':
@@ -458,6 +804,11 @@ class LocalDatabase extends _$LocalDatabase {
                 .go();
           case 'pemeriksaan_bidan':
             await (delete(pemeriksaanLokal)
+                  ..where((t) =>
+                      t.id.equals(id) & t.statusData.equals(StatusLokal.tersinkron)))
+                .go();
+          case 'rujukan':
+            await (delete(rujukanLokal)
                   ..where((t) =>
                       t.id.equals(id) & t.statusData.equals(StatusLokal.tersinkron)))
                 .go();
@@ -478,6 +829,14 @@ class LocalDatabase extends _$LocalDatabase {
       readsFrom: {tabel},
     ).get();
     return rows.map((r) => r.read<String>('pendaftaran_id')).toSet();
+  }
+
+  Future<Set<String>> _rujukanBelumTerkirim() async {
+    final rows = await (selectOnly(rujukanLokal)
+          ..addColumns([rujukanLokal.id])
+          ..where(rujukanLokal.statusData.equals(StatusLokal.tersinkron).not()))
+        .get();
+    return rows.map((r) => r.read(rujukanLokal.id)!).toSet();
   }
 
   // ------------------------------------------------------------------ antrean anak (offline)
@@ -538,6 +897,10 @@ class LocalDatabase extends _$LocalDatabase {
       await (delete(pemeriksaanLokal)
             ..where((t) => t.statusData.equals(StatusLokal.tersinkron)))
           .go();
+      await (delete(rujukanLokal)
+            ..where((t) => t.statusData.equals(StatusLokal.tersinkron)))
+          .go();
+      await delete(anakRujukanLokal).go();
       await delete(infoSinkron).go();
     });
   }
@@ -627,7 +990,42 @@ class LocalDatabase extends _$LocalDatabase {
     );
   }
 
+  /// RujukanDetail server -> baris lokal (status tersinkron).
+  RujukanLokalCompanion _rujukanDariServer(Map<String, dynamic> r) {
+    final anak = r['data_anak'];
+    final anakId = r['anak_id']?.toString() ??
+        (anak is Map ? anak['anak_id']?.toString() : null) ??
+        '';
+    return RujukanLokalCompanion(
+      id: Value(r['id'].toString()),
+      anakId: Value(anakId),
+      namaAnak: Value(anak is Map ? (anak['nama']?.toString() ?? '') : ''),
+      nomor: Value(r['nomor']?.toString() ?? ''),
+      tanggal: Value(_tanggal(r['tanggal'])),
+      posyandu: Value(r['posyandu']?.toString() ?? ''),
+      status: Value(r['status']?.toString() ?? StatusRujukan.dirujuk),
+      keluhan: Value(r['keluhan']?.toString() ?? ''),
+      diagnosis: Value(r['diagnosis']?.toString() ?? ''),
+      tindakan: Value(r['tindakan']?.toString() ?? ''),
+      tujuan: Value(r['tujuan']?.toString() ?? ''),
+      detailServerJson: Value(jsonEncode(r)),
+      version: Value(_keInt(r['version']) ?? 1),
+      statusData: const Value(StatusLokal.tersinkron),
+      statusServer: const Value(null),
+      pesanSync: const Value(null),
+      dataServerJson: const Value(null),
+      diubahLokal: Value(_epochMs(r['updated_at'])),
+      updatedAt: Value(r['updated_at']?.toString() ?? ''),
+    );
+  }
+
   // ------------------------------------------------------------------ bantuan
+
+  static String _hariIni() {
+    final n = DateTime.now();
+    return '${n.year.toString().padLeft(4, '0')}-'
+        '${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
+  }
 
   /// Version untuk perubahan HP berikutnya.
   static int _versiBaru(int? lama, String? status, String? dataServerJson,
