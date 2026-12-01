@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 
 import '../core/config/api_client.dart';
+import '../core/lokal/cache_lokal.dart';
 
 // ============================================================================
 // MODEL SEMUA ANAK
@@ -471,27 +474,70 @@ class AnakService {
 
   Map<String, dynamic> _data(dynamic root) => _m((root is Map && root.containsKey('data')) ? root['data'] : root);
 
+  /// Sekretaris, kader & bidan: jawaban server disimpan di HP agar dapat dibuka
+  /// saat offline.
+  bool get _offlineFirst => prefix == '/sekretaris' || prefix == '/kader' || prefix == '/bidan';
+
+  /// GET [path]; untuk kader & bidan jawaban disimpan di HP dengan kunci [kunci]
+  /// (bawaan: [path]) dan dipakai saat server tidak dapat dihubungi.
+  Future<Map<String, dynamic>> _ambil(String path,
+      {Map<String, dynamic>? query, String? kunci, bool simpan = true}) async {
+    Future<dynamic> server() async {
+      final res = await ApiClient.dio.get(path,
+          queryParameters: query, options: Options(receiveTimeout: const Duration(seconds: 20)));
+      return _data(res.data);
+    }
+
+    if (!_offlineFirst || !simpan) return _m(await server());
+    return _m(await CacheLokal.ambil(kunci ?? path, server));
+  }
+
   Future<DaftarAnak> daftar({String cari = '', bool semua = false}) async {
+    final query = {if (cari.isNotEmpty) 'cari': cari, if (semua) 'semua': '1'};
+    final kunciLengkap = '$prefix/semua-anak${semua ? '?semua=1' : ''}';
     try {
-      final res = await ApiClient.dio.get(
-        '$prefix/semua-anak',
-        queryParameters: {if (cari.isNotEmpty) 'cari': cari, if (semua) 'semua': '1'},
-        options: Options(receiveTimeout: const Duration(seconds: 20)),
-      );
-      return DaftarAnak.fromJson(_data(res.data));
+      if (cari.isEmpty) {
+        final d = DaftarAnak.fromJson(await _ambil('$prefix/semua-anak', query: query, kunci: kunciLengkap));
+        if (_offlineFirst) unawaited(_simpanDetailUntukOffline(d));
+        return d;
+      }
+      // Pencarian: dari server; saat offline, saring daftar lengkap yang tersimpan di HP.
+      try {
+        return DaftarAnak.fromJson(await _ambil('$prefix/semua-anak', query: query, simpan: false));
+      } on DioException catch (e) {
+        if (!_offlineFirst || e.response != null) rethrow;
+        final tersimpan = await CacheLokal.baca(kunciLengkap);
+        if (tersimpan is! Map) rethrow;
+        final j = Map<String, dynamic>.from(tersimpan);
+        final k = cari.toLowerCase();
+        j['anak'] = _l(j['anak']).where((a) => _s(a['nama']).toLowerCase().contains(k)).toList();
+        return DaftarAnak.fromJson(j);
+      }
     } on DioException catch (e) {
       throw Exception(_pesanError(e));
     }
   }
 
+  /// Simpan detail setiap anak di HP (paling sering sekali per 6 jam).
+  Future<void> _simpanDetailUntukOffline(DaftarAnak d) async {
+    final tugas = 'detail_anak$prefix';
+    if (!await CacheLokal.perluJalan(tugas, const Duration(hours: 6))) return;
+    for (final a in d.anak.take(300)) {
+      if (a.anakId.isEmpty) continue;
+      final path = '$prefix/semua-anak/${a.anakId}';
+      try {
+        await CacheLokal.simpan(path, await _ambil(path, simpan: false));
+      } on DioException catch (e) {
+        if (e.response == null) return; // offline / jaringan putus: coba lagi lain kali
+      } catch (_) {}
+    }
+    await CacheLokal.tandaiJalan(tugas);
+  }
+
   /// Bidan: daftar anak berisiko (deteksi dini), urut dari risiko tertinggi.
   Future<DaftarBerisiko> berisiko() async {
     try {
-      final res = await ApiClient.dio.get(
-        '$prefix/anak-berisiko',
-        options: Options(receiveTimeout: const Duration(seconds: 20)),
-      );
-      return DaftarBerisiko.fromJson(_data(res.data));
+      return DaftarBerisiko.fromJson(await _ambil('$prefix/anak-berisiko'));
     } on DioException catch (e) {
       throw Exception(_pesanError(e));
     }
@@ -499,8 +545,7 @@ class AnakService {
 
   Future<DetailAnak> detail(String anakId) async {
     try {
-      final res = await ApiClient.dio.get('$prefix/semua-anak/$anakId');
-      return DetailAnak.fromJson(_data(res.data));
+      return DetailAnak.fromJson(await _ambil('$prefix/semua-anak/$anakId'));
     } on DioException catch (e) {
       throw Exception(_pesanError(e));
     }

@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/config/api_client.dart';
+import '../../../core/lokal/cache_lokal.dart';
+import '../../../service/imunisasi_service.dart' show ImunisasiService;
 import '../../Bidan/imunisasi/imunisasi_lihat_body.dart' show tampilkanBuktiImunisasi;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_gizi_widget.dart';
@@ -130,12 +134,48 @@ String _pesanError(Object e) {
   return 'Terjadi kesalahan: $e';
 }
 
-Future<dynamic> _get(String path) async {
+/// GET dari server; salinannya disimpan di HP sehingga riwayat yang pernah
+/// dibuka (atau disimpan otomatis) tetap dapat dilihat saat offline.
+Future<dynamic> _get(String path) => CacheLokal.ambil(path, () => _getServer(path));
+
+Future<dynamic> _getServer(String path) async {
   final r = await ApiClient.dio.get(path,
       options: Options(receiveTimeout: const Duration(seconds: 15)));
   dynamic d = r.data;
   if (d is Map && d.containsKey('data')) d = d['data'];
   return d;
+}
+
+/// Simpan riwayat 3 jadwal terakhir (daftar anak + hasil + foto bukti setiap anak) di HP agar
+/// dapat dibuka saat offline. Paling sering sekali per jam.
+Future<void> _simpanRiwayatUntukOffline(List<Map<String, dynamic>> jadwal) async {
+  const tugas = 'riwayat$_prefix';
+  if (!await CacheLokal.perluJalan(tugas, const Duration(hours: 1))) return;
+  try {
+    await CacheLokal.simpan('/imunisasi', await _getServer('/imunisasi'));
+    for (final j in jadwal.take(3)) {
+      final pathAnak = '$_prefix/jadwal/${_teks(j['id'])}/anak';
+      final anak = await _getServer(pathAnak);
+      await CacheLokal.simpan(pathAnak, anak);
+      for (final a in _daftarPeta(anak)) {
+        final pid = _teks(a['pendaftaran_id']);
+        if (pid.isEmpty) continue;
+        final pathHasil = '$_prefix/pendaftaran/$pid';
+        final hasil = await _getServer(pathHasil);
+        await CacheLokal.simpan(pathHasil, hasil);
+        // Foto bukti ikut disimpan agar dapat dilihat saat offline.
+        for (final foto in CacheLokal.cariFoto(hasil)) {
+          if (await CacheLokal.adaFoto(foto)) continue;
+          try {
+            await ImunisasiService().ambilBukti(foto);
+          } catch (_) {}
+        }
+      }
+    }
+    await CacheLokal.tandaiJalan(tugas);
+  } catch (_) {
+    // offline / gagal: dicoba lagi saat halaman dibuka berikutnya
+  }
 }
 
 List<Map<String, dynamic>> _daftarPeta(dynamic d) {
@@ -415,6 +455,7 @@ class _AdminRiwayatPageState extends State<AdminRiwayatPage> {
         final tb = _tgl(b['tanggal']) ?? DateTime(1970);
         return tb.compareTo(ta);
       });
+      unawaited(_simpanRiwayatUntukOffline(list));
       if (!mounted) return;
       setState(() {
         _data = list;

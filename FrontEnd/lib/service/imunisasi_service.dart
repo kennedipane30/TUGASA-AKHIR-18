@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import '../core/config/api_client.dart';
+import '../core/lokal/cache_lokal.dart';
 import '../features/Bidan/pendataan/lokal/foto_lokal.dart';
 import '../core/lokal/local_database.dart';
 
@@ -650,11 +651,20 @@ class ImunisasiService {
   }
 
   /// Kader: cari anak berdasarkan nama atau NIK (hanya posyandu kader).
+  /// Saat offline, dicari dari data anak di HP (hasil sinkron).
   Future<List<AnakRingkas>> cariAnak(String kata) async {
     try {
       final res = await ApiClient.dio.get('/kader/anak', queryParameters: {'cari': kata});
       return _parseAnak(_data(res.data));
     } on DioException catch (e) {
+      if (e.response == null) {
+        try {
+          final rows = await LocalDatabase.instance.cariAnakLokal(kata);
+          return rows
+              .map((a) => AnakRingkas.fromJson({'id': a.id, 'nama': a.nama, 'tanggal_lahir': a.tanggalLahir}))
+              .toList();
+        } catch (_) {}
+      }
       throw Exception(_pesanError(e));
     }
   }
@@ -794,8 +804,15 @@ class ImunisasiService {
         '/imunisasi/bukti/$nama',
         options: Options(responseType: ResponseType.bytes),
       );
-      return res.data ?? <int>[];
+      final b = res.data ?? <int>[];
+      // Salinan di HP agar foto tetap dapat dilihat saat offline.
+      await CacheLokal.simpanFoto(nama, b);
+      return b;
     } on DioException catch (e) {
+      if (e.response == null) {
+        final simpan = await CacheLokal.bacaFoto(nama);
+        if (simpan != null) return simpan;
+      }
       throw Exception(_pesanError(e));
     }
   }

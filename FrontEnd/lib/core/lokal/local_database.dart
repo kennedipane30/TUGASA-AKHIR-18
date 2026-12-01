@@ -563,6 +563,22 @@ class LocalDatabase extends _$LocalDatabase {
     return d;
   }
 
+  /// Cari anak aktif di HP (nama mengandung [kata] atau NIK sama), maks. 30.
+  Future<List<AnakRow>> cariAnakLokal(String kata) async {
+    final k = kata.trim().toLowerCase();
+    final rows = await (select(anakLokal)
+          ..where((t) => t.status.equals('aktif'))
+          ..orderBy([(t) => OrderingTerm.asc(t.nama)]))
+        .get();
+    final out = <AnakRow>[];
+    for (final a in rows) {
+      final nik = _petaJson(a.dataJson)['nik']?.toString() ?? '';
+      if (k.isEmpty || a.nama.toLowerCase().contains(k) || nik == kata.trim()) out.add(a);
+      if (out.length >= 30) break;
+    }
+    return out;
+  }
+
   /// Usia seperti server (mis. "1 tahun 3 bulan", "5 bulan 2 hari", "12 hari").
   static String usiaTeks(String tanggalLahir, {String? pada}) {
     final l = DateTime.tryParse(_tanggal(tanggalLahir));

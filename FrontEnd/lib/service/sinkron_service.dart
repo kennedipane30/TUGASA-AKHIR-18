@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../core/config/api_client.dart';
+import '../core/lokal/cache_lokal.dart';
 import '../features/Bidan/pendataan/lokal/foto_lokal.dart';
 import '../core/lokal/kunci_lokal.dart';
 import '../core/lokal/local_database.dart';
@@ -217,16 +218,19 @@ class SinkronService {
     final token = await TokenStorage.read();
     final akun = _AkunToken.dari(token);
     if (token == null || akun == null) return HasilSinkron.tidakLogin;
-    if (akun.role != 'kader' && akun.role != 'bidan') return HasilSinkron.berhasil;
 
-    // Data lokal milik akun/posyandu lain: salinan server dibuang; data yang belum
-    // terkirim tidak dikirim dengan akun ini.
+    // Data lokal milik akun/posyandu lain: salinan server (termasuk salinan halaman
+    // lihat data) dibuang; data yang belum terkirim tidak dikirim dengan akun ini.
     final pemilik = await _db.bacaInfo(LocalDatabase.infoPosyandu);
     if (pemilik != null && pemilik != akun.pemilik) {
       if (await _db.jumlahPending() > 0) return HasilSinkron.ditunda;
       await _db.hapusSalinanServer();
+      await CacheLokal.hapusSemuaFoto();
     }
     await _db.simpanInfo(LocalDatabase.infoPosyandu, akun.pemilik);
+
+    // Hanya kader & bidan yang mengirim / mengambil data sinkron.
+    if (akun.role != 'kader' && akun.role != 'bidan') return HasilSinkron.berhasil;
 
     final header = await _header(token);
 
