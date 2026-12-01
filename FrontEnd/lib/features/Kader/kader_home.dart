@@ -31,10 +31,29 @@ class _KaderHomeState extends State<KaderHome> {
   bool _memuat = true;
   String? _gagal;
 
+  bool _sinkronBerjalan = false;
+
   @override
   void initState() {
     super.initState();
     _muat();
+    // Sinkron berjalan otomatis (saat dibuka, setelah simpan, saat koneksi
+    // kembali, dan berkala). Beranda dimuat ulang setiap kali sinkron selesai.
+    SinkronService.instance.status.addListener(_saatStatusSinkron);
+    SinkronService.instance.setelahSimpan();
+  }
+
+  @override
+  void dispose() {
+    SinkronService.instance.status.removeListener(_saatStatusSinkron);
+    super.dispose();
+  }
+
+  void _saatStatusSinkron() {
+    final st = SinkronService.instance.status.value;
+    final selesai = _sinkronBerjalan && !st.berjalan;
+    _sinkronBerjalan = st.berjalan;
+    if (selesai && st.hasilTerakhir == HasilSinkron.berhasil && mounted) _muat();
   }
 
   /// Server lebih dulu; bila tidak dapat dihubungi, antrean dari database HP.
@@ -55,12 +74,6 @@ class _KaderHomeState extends State<KaderHome> {
         _memuat = false;
       });
     }
-  }
-
-  /// Tombol "Sinkronkan Sekarang": kirim antrean HP, ambil perubahan server.
-  Future<void> _sinkronkan() async {
-    await SinkronService.instance.sinkronSekarang();
-    await _muat();
   }
 
   Future<void> _bukaAntrean() async {
@@ -258,7 +271,8 @@ class _KaderHomeState extends State<KaderHome> {
   }
 
   // -------------------------------------------------------------------------
-  // KARTU SINKRONISASI: jumlah data di HP yang belum terkirim ke server
+  // KARTU SINKRONISASI (hanya informasi, sinkron berjalan otomatis):
+  // jumlah data di HP yang belum terkirim ke server
   // (kuning: 1 sesi belum terkirim, merah: 2 sesi atau lebih / ada yang ditolak)
   // -------------------------------------------------------------------------
   Widget _kartuSinkron() {
@@ -270,7 +284,9 @@ class _KaderHomeState extends State<KaderHome> {
           valueListenable: SinkronService.instance.status,
           builder: (context, st, _) {
             final LencanaStatusHome lencana;
-            if (r.gagal > 0) {
+            if (st.berjalan) {
+              lencana = LencanaStatusHome.jenis('peringatan', 'Menyinkronkan...');
+            } else if (r.gagal > 0) {
               lencana = LencanaStatusHome.jenis('bahaya', '${r.gagal} gagal terkirim');
             } else if (r.pending > 0 && r.sesi >= 2) {
               lencana = LencanaStatusHome.jenis('bahaya', '${r.sesi} sesi belum terkirim');
@@ -315,16 +331,15 @@ class _KaderHomeState extends State<KaderHome> {
                     ),
                     if (st.pesan != null && (r.pending > 0 || r.gagal > 0))
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.only(bottom: 6),
                         child: Text(
                           st.pesan!,
                           style: const TextStyle(fontSize: 14, height: 1.4, color: warnaTeksVarianHome),
                         ),
                       ),
-                    TombolUtamaHome(
-                      label: st.berjalan ? 'Menyinkronkan...' : 'Sinkronkan Sekarang',
-                      ikon: Icons.sync_rounded,
-                      onTap: st.berjalan ? null : _sinkronkan,
+                    const Text(
+                      'Data dikirim otomatis saat HP terhubung ke internet.',
+                      style: TextStyle(fontSize: 14, height: 1.4, color: warnaTeksVarianHome),
                     ),
                   ],
                 ),

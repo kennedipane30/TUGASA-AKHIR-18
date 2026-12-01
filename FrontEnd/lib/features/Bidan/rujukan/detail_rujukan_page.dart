@@ -151,17 +151,17 @@ class _DetailRujukanBidanPageState extends State<DetailRujukanBidanPage> {
   Future<void> _ubahRujukan() async {
     final d = _data;
     if (d == null) return;
-    final ok = await Navigator.push<bool>(
+    final pesan = await Navigator.push<String>(
       context,
       MaterialPageRoute(builder: (_) => EditRujukanPage(rujukan: d)),
     );
-    if (ok != true || !mounted) return;
+    if (pesan == null || !mounted) return;
     _berubah = true;
     final baru = await detailRujukanLokal(widget.id, bidanNama: _bidanNama);
     if (!mounted) return;
     if (baru != null) setState(() => _data = baru);
     _dengar();
-    _snack('Perubahan tersimpan. Dikirim otomatis saat online.');
+    _snack(pesan);
   }
 
   Future<void> _hapus() async {
@@ -332,8 +332,8 @@ class _DetailRujukanBidanPageState extends State<DetailRujukanBidanPage> {
           Text(
             gagal
                 ? (d.pesanSync.isNotEmpty ? d.pesanSync : 'Rujukan ditolak server.')
-                : 'Rujukan tersimpan di HP dan dikirim otomatis saat online. '
-                    'Nomor surat dan PDF tersedia setelah terkirim.',
+                : 'Rujukan masih tersimpan di HP dan belum sampai ke orang tua. '
+                    'Dikirim otomatis setelah HP online; nomor surat dan PDF tersedia setelah terkirim.',
             style: const TextStyle(fontSize: 14, color: teksRujukan, height: 1.35),
           ),
           if (gagal) ...[

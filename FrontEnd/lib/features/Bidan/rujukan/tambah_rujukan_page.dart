@@ -13,8 +13,9 @@ import 'rujukan_lokal.dart';
 // ============================================================================
 // TAMBAH RUJUKAN - BIDAN
 // Cari & pilih anak -> data anak otomatis -> isi keluhan, diagnosis,
-// tindakan, tujuan -> simpan di HP lebih dulu, lalu dikirim otomatis saat online
-// (server memberi nomor surat + notifikasi ke orang tua).
+// tindakan, tujuan -> simpan. Online: langsung tersimpan ke server (nomor surat +
+// notifikasi ke orang tua). Offline: disimpan di HP, belum sampai ke orang tua,
+// dikirim otomatis setelah HP online.
 // ============================================================================
 
 class TambahRujukanPage extends StatefulWidget {
@@ -146,8 +147,8 @@ class _TambahRujukanPageState extends State<TambahRujukanPage> {
       builder: (ctx) => AlertDialog(
         title: const Text('Buat Surat Rujukan?'),
         content: Text('${a.nama} akan dirujuk ke ${_tujuan.text.trim()}. '
-            'Surat disimpan di HP dan dikirim otomatis saat online. Setelah terkirim, '
-            'surat mendapat nomor dan orang tua menerima notifikasi.'),
+            'Jika online, surat langsung tersimpan ke server dan orang tua menerima notifikasi. '
+            'Jika offline, surat disimpan di HP dan baru sampai ke orang tua setelah HP online.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Periksa Lagi')),
           TextButton(
@@ -167,8 +168,9 @@ class _TambahRujukanPageState extends State<TambahRujukanPage> {
         tindakan: _tindakan.text.trim(),
         tujuan: _tujuan.text.trim(),
       );
+      final hasil = await kirimRujukanSekarang(id);
       if (!mounted) return;
-      _snack('Surat rujukan tersimpan. Dikirim otomatis saat online.');
+      _snack(pesanKirimRujukan(hasil));
       await Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => DetailRujukanBidanPage(id: id)),

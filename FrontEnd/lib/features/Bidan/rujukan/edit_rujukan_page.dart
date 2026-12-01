@@ -11,9 +11,9 @@ import 'tambah_rujukan_page.dart';
 // ============================================================================
 // EDIT RUJUKAN - BIDAN
 // Memperbaiki keluhan, diagnosis, tindakan, dan tujuan selama rujukan masih
-// aktif. Anak, nomor, dan tanggal surat tetap. Disimpan di HP lebih dulu lalu
-// dikirim otomatis saat online. Mengembalikan true lewat Navigator.pop bila
-// tersimpan.
+// aktif. Anak, nomor, dan tanggal surat tetap. Online: langsung tersimpan ke
+// server. Offline: disimpan di HP dan dikirim otomatis setelah HP online.
+// Mengembalikan pesan hasil lewat Navigator.pop bila tersimpan.
 // ============================================================================
 
 class EditRujukanPage extends StatefulWidget {
@@ -61,8 +61,9 @@ class _EditRujukanPageState extends State<EditRujukanPage> {
         tindakan: _tindakan.text.trim(),
         tujuan: _tujuan.text.trim(),
       );
+      final hasil = await kirimRujukanSekarang(widget.rujukan.id);
       if (!mounted) return;
-      Navigator.pop(context, true);
+      Navigator.pop(context, pesanKirimRujukan(hasil, ubah: true));
     } catch (e) {
       _snack(e is StateError ? e.message : e.toString().replaceFirst('Exception: ', ''));
       if (mounted) setState(() => _menyimpan = false);
@@ -106,8 +107,9 @@ class _EditRujukanPageState extends State<EditRujukanPage> {
                     const Padding(
                       padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
                       child: Text(
-                        'Perubahan disimpan di HP dan dikirim otomatis saat online. Setelah terkirim, '
-                        'orang tua mendapat pemberitahuan untuk mengunduh ulang surat rujukan.',
+                        'Jika online, perubahan langsung tersimpan ke server dan orang tua mendapat '
+                        'pemberitahuan. Jika offline, perubahan disimpan di HP dan baru sampai ke '
+                        'orang tua setelah HP online.',
                         style: TextStyle(fontSize: 13.5, color: redupRujukan),
                       ),
                     ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 
 import '../../../core/lokal/local_database.dart';
@@ -6,8 +8,9 @@ import '../../../service/sinkron_service.dart';
 
 /// Offline-first untuk surat rujukan bidan.
 ///
-/// - Buat & ubah rujukan disimpan di HP lebih dulu (status pending), lalu
-///   dikirim otomatis oleh sinkron. Nomor surat diberikan server saat sinkron.
+/// - Buat & ubah rujukan: bila online, langsung dikirim ke server (mendapat
+///   nomor surat & sampai ke orang tua). Bila offline, disimpan di HP dan belum
+///   sampai ke orang tua; dikirim otomatis setelah HP online.
 /// - Daftar & detail rujukan dibaca dari HP (diisi dari GET /sync/pull).
 /// - Catat hasil, batal, dan hapus tetap online; jawaban server langsung
 ///   disimpan ke HP.
@@ -122,7 +125,6 @@ Future<String> buatRujukanLokal({
     tindakan: tindakan,
     tujuan: tujuan,
   );
-  SinkronService.instance.setelahSimpan();
   return id;
 }
 
@@ -147,7 +149,51 @@ Future<void> ubahRujukanLokal(
     tindakan: tindakan,
     tujuan: tujuan,
   );
-  SinkronService.instance.setelahSimpan();
+}
+
+/// Hasil pengiriman rujukan setelah disimpan.
+enum HasilKirimRujukan {
+  /// Online: tersimpan di server, sudah sampai ke orang tua.
+  terkirim,
+
+  /// Offline / server tidak terjangkau: masih di HP, belum sampai ke orang tua.
+  diHp,
+
+  /// Ditolak server (konflik / dikunci / ditolak).
+  ditolak,
+}
+
+/// Kirim rujukan ke server sekarang (bila online) dan tunggu hasilnya sebentar.
+Future<HasilKirimRujukan> kirimRujukanSekarang(String id) async {
+  final s = SinkronService.instance;
+  unawaited(s.sinkronSekarang());
+  final batas = DateTime.now().add(const Duration(seconds: 15));
+  while (DateTime.now().isBefore(batas)) {
+    final r = await _db.rujukan(id);
+    if (r == null) return HasilKirimRujukan.diHp;
+    if (r.statusData == StatusLokal.tersinkron) return HasilKirimRujukan.terkirim;
+    if (r.statusData == StatusLokal.gagal) return HasilKirimRujukan.ditolak;
+    // Sinkron sudah selesai tetapi rujukan belum terkirim: offline.
+    if (!s.status.value.berjalan) return HasilKirimRujukan.diHp;
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+  }
+  return HasilKirimRujukan.diHp;
+}
+
+/// Pesan untuk bidan sesuai hasil pengiriman.
+String pesanKirimRujukan(HasilKirimRujukan h, {bool ubah = false}) {
+  switch (h) {
+    case HasilKirimRujukan.terkirim:
+      return ubah
+          ? 'Perubahan tersimpan ke server. Orang tua mendapat pemberitahuan.'
+          : 'Surat rujukan tersimpan ke server dan sudah sampai ke orang tua.';
+    case HasilKirimRujukan.diHp:
+      return ubah
+          ? 'Offline: perubahan disimpan di HP dan belum sampai ke orang tua. Dikirim otomatis saat online.'
+          : 'Offline: surat disimpan di HP dan belum sampai ke orang tua. Dikirim otomatis saat online.';
+    case HasilKirimRujukan.ditolak:
+      return 'Rujukan ditolak server. Buka detail rujukan untuk melihat alasannya.';
+  }
 }
 
 /// Simpan jawaban server (catat hasil / batal) ke HP.
