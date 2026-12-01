@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'service/notifikasi_service.dart';
@@ -185,6 +185,12 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
       theme: _temaAplikasi(),
+      // Jembatan selama paket pihak ketiga (mobile_scanner, printing, dll.) masih
+      // memakai package:flutter/material.dart: tema & lokalisasi tetap terbaca.
+      builder: (context, child) {
+        // ignore: deprecated_member_use
+        return MaterialUiCompatibilityBridge(child: child!);
+      },
       home: _PemantauSesi(
         aktif: sesiAktif,
         role: auth.role?.toString(),

@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../config/api_client.dart';
 import '../theme/app_colors.dart';
@@ -216,7 +216,7 @@ class KotakStatusGizi extends StatelessWidget {
       decoration: BoxDecoration(
         color: m.latar,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: m.warna.withOpacity(0.35)),
+        border: Border.all(color: m.warna.withValues(alpha: 0.35)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -439,7 +439,7 @@ class KartuPeringatanGiziState extends State<KartuPeringatanGizi> {
       decoration: BoxDecoration(
         color: latar,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: warna.withOpacity(0.45), width: 1.4),
+        border: Border.all(color: warna.withValues(alpha: 0.45), width: 1.4),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

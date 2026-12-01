@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/widgets/common_widgets.dart';
@@ -157,11 +157,10 @@ class KotakPenilaian extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    [
+                    '${[
                       if (p.duaT) 'Tidak naik 2 bulan berturut-turut (2T)',
                       if (p.bgm) 'Berat badan di bawah garis merah (BGM)',
-                    ].join(' dan ') +
-                        '. Segera periksa oleh bidan dan pertimbangkan rujukan ke puskesmas.',
+                    ].join(' dan ')}. Segera periksa oleh bidan dan pertimbangkan rujukan ke puskesmas.',
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.merah),
                   ),
                 ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/no_hp.dart';
@@ -105,7 +105,7 @@ class _DetailAkunPageState extends State<DetailAkunPage> {
           const Text(': ', style: gaya),
           Expanded(
             child: Text(
-              kosong ? 'Belum dilengkapi' : nilai!,
+              kosong ? 'Belum dilengkapi' : nilai,
               style: kosong
                   ? const TextStyle(fontSize: 16, height: 1.3, color: AppColors.teksRedup)
                   : gaya,
@@ -244,7 +244,7 @@ class _DetailAkunPageState extends State<DetailAkunPage> {
                                   color: _aktif ? AppColors.hijau : AppColors.teksRedup)),
                           Switch(
                             value: _aktif,
-                            activeColor: hijauHeaderAkun,
+                            activeThumbColor: hijauHeaderAkun,
                             onChanged: _proses ? null : _gantiStatus,
                           ),
                         ],

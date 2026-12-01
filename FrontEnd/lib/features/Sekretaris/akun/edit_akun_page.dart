@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -222,6 +222,7 @@ class _EditAkunPageState extends State<EditAkunPage> {
                               AppColors.hijauMuda,
                               wajib: true),
                           DropdownButtonFormField<String>(
+                            // ignore: deprecated_member_use
                             value: _peran,
                             icon: const Icon(Icons.keyboard_arrow_down, color: _hijauGelap),
                             decoration:

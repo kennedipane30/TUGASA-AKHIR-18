@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/config/api_client.dart';
@@ -522,7 +522,7 @@ class _KaderPendataanPageState extends State<KaderPendataanPage> {
     // Data HP ditolak server: kader memilih pakai data server atau mengubah lagi.
     if (a.gagalTerkirim) {
       final ubah = await _tanyaDataGagal(a);
-      if (ubah != true) return;
+      if (ubah != true || !mounted) return;
     }
 
     // Belum diukur: halaman Catat. Sudah diukur: halaman Edit.

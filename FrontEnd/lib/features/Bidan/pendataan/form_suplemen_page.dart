@@ -213,6 +213,7 @@ mixin _FormSuplemen<T extends StatefulWidget> on _FormPemeriksaan<T> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: DropdownButtonFormField<String>(
+                              // ignore: deprecated_member_use
                               value: s.satuan,
                               isExpanded: true,
                               style: const TextStyle(fontSize: 17.5, color: Colors.black87),
@@ -246,6 +247,7 @@ mixin _FormSuplemen<T extends StatefulWidget> on _FormPemeriksaan<T> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DropdownButtonFormField<String>(
+          // ignore: deprecated_member_use
           value: s.aturan,
           isExpanded: true,
           style: const TextStyle(fontSize: 17.5, color: Colors.black87),

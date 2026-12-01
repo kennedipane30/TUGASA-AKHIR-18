@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/app_colors.dart';
@@ -13,11 +13,7 @@ import 'semua_anak_page.dart' show labelTimbang;
 ///
 /// Riwayat pemeriksaan per kunjungan tidak ditampilkan di sini karena sudah
 /// ada di halaman Riwayat masing-masing peran.
-const _hijauTua = Color(0xFF065F46);
 const _teksGelap = Color(0xFF1F2937);
-
-/// Garis tepi tab & kartu halaman detail: hitam lembut (tidak mencolok).
-const _garis = Color(0xFFB8BEC6);
 
 /// Bayangan lembut di bawah kartu (pengganti garis tepi).
 const _bayangan = AppColors.bayanganKartu;

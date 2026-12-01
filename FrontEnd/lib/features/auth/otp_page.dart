@@ -1,7 +1,7 @@
 // lib/features/auth/otp_page.dart
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'otp_service.dart';
@@ -21,9 +21,11 @@ const _isiField = Color(0xFFF3FBF8);
 /// lupa PIN), supaya kesalahan seperti "nomor sudah terdaftar" tampil di form.
 ///
 /// Bila kode cocok, halaman ditutup dan mengembalikan token_otp:
-///   final token = await Navigator.push<String>(context,
-///       MaterialPageRoute(builder: (_) => OtpPage(noHp: hp, tujuan: TujuanOtp.registrasi, info: info)));
-///   if (token != null) { ... lanjut registrasi / reset PIN ... }
+/// ```dart
+/// final token = await Navigator.push<String>(context,
+///     MaterialPageRoute(builder: (_) => OtpPage(noHp: hp, tujuan: TujuanOtp.registrasi, info: info)));
+/// if (token != null) { ... lanjut registrasi / reset PIN ... }
+/// ```
 class OtpPage extends StatefulWidget {
   final String noHp;
   final String tujuan; // TujuanOtp.registrasi | TujuanOtp.resetPin

@@ -717,6 +717,7 @@ class _FormRiwayatImunisasiAwalState extends State<_FormRiwayatImunisasiAwal> {
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<int>(
+                  // ignore: deprecated_member_use
                   value: v.dosis,
                   decoration: dekorFormBidan('Dosis ke-', ikon: Icons.format_list_numbered),
                   items: [
