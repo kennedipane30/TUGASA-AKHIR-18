@@ -298,8 +298,11 @@ mixin _FormPemeriksaan<T extends StatefulWidget> on State<T> {
     if (x == null || !mounted) return;
     setState(() => _mengunggahBukti = true);
     try {
-      final nama = await _svcImunisasi.unggahBukti(x.path);
+      final nama = await _svcImunisasi.unggahBukti(x.path, bolehLokal: true);
       if (mounted) setState(() => _fotoBukti = nama);
+      if (FotoLokal.adalah(nama)) {
+        _snack('Offline: foto disimpan di HP dan diunggah otomatis saat online.');
+      }
     } catch (e) {
       _snack(e.toString().replaceFirst('Exception: ', ''));
     } finally {
@@ -481,7 +484,7 @@ mixin _FormPemeriksaan<T extends StatefulWidget> on State<T> {
       for (final r in _riwayatLuar) '${r.jenis.id}|${r.dosisKe}',
       ...?_kartu?.riwayat.map((r) => '${r.jenis.id}|${r.dosisKe}'),
     };
-    final hasil = await showModalBottomSheet<bool>(
+    final hasil = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
@@ -496,10 +499,18 @@ mixin _FormPemeriksaan<T extends StatefulWidget> on State<T> {
         adaRiwayatLuar: _riwayatLuar.isNotEmpty,
       ),
     );
-    if (hasil == true) {
-      _snack('Riwayat imunisasi anak tersimpan');
+    if (hasil != null) {
+      _snack(hasil);
       _muat();
     }
+  }
+
+  /// Riwayat imunisasi awal dari HP ditolak server: pakai data server.
+  Future<void> _pakaiDataServerRiwayatAwal() async {
+    await LocalDatabase.instance.pakaiDataServerRiwayatAwal(_anakId);
+    if (!mounted) return;
+    _snack('Riwayat imunisasi HP diganti dengan data server.');
+    _muat();
   }
 
   // -------------------------------------------------------------------------

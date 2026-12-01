@@ -24,6 +24,7 @@ part 'local_database.g.dart';
   PemeriksaanLokal,
   RujukanLokal,
   AnakRujukanLokal,
+  RiwayatAwalLokal,
   InfoSinkron,
 ])
 class LocalDatabase extends _$LocalDatabase {
@@ -40,8 +41,9 @@ class LocalDatabase extends _$LocalDatabase {
   // 1: jadwal, anak, pendaftaran, pengukuran, pemeriksaan, info_sinkron
   // 2: + rujukan_lokal (rujukan bidan offline)
   // 3: + anak_rujukan_lokal (data anak untuk form rujukan offline)
+  // 4: + riwayat_awal_lokal (riwayat imunisasi sebelum posyandu, offline)
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -52,6 +54,9 @@ class LocalDatabase extends _$LocalDatabase {
           }
           if (from < 3) {
             await m.createTable(anakRujukanLokal);
+          }
+          if (from < 4) {
+            await m.createTable(riwayatAwalLokal);
           }
         },
       );
@@ -240,6 +245,11 @@ class LocalDatabase extends _$LocalDatabase {
             ..limit(1))
           .watchSingleOrNull();
 
+  /// Ganti isian (mis. nama foto lokal -> nama file server) tanpa mengubah status.
+  Future<void> ubahIsiPemeriksaan(String id, String isiJson) =>
+      (update(pemeriksaanLokal)..where((t) => t.id.equals(id)))
+          .write(PemeriksaanLokalCompanion(isiJson: Value(isiJson)));
+
   Future<List<PemeriksaanRow>> pemeriksaanPending({int batas = 20}) =>
       (select(pemeriksaanLokal)
             ..where((t) => t.statusData.equals(StatusLokal.pending))
@@ -374,6 +384,84 @@ class LocalDatabase extends _$LocalDatabase {
   static Map<String, dynamic>? detailServer(RujukanRow r) {
     final s = r.detailServerJson == null ? null : jsonDecode(r.detailServerJson!);
     return s is Map ? Map<String, dynamic>.from(s) : null;
+  }
+
+  // ------------------------------------------------------------------ riwayat imunisasi awal (bidan)
+
+  /// Kunci salinan kartu imunisasi anak di info_sinkron.
+  static String kunciKartuImunisasi(String anakId) => 'kartu_imunisasi:$anakId';
+
+  /// Simpan riwayat imunisasi sebelum posyandu di HP (status pending).
+  /// [isi] = {status, items, mandiri} (body POST /bidan/imunisasi/anak/:id/riwayat-awal).
+  /// Riwayat yang sudah diterima server tidak dapat dicatat ulang ([StateError]).
+  Future<String> simpanRiwayatAwal({required String anakId, required Map<String, dynamic> isi}) {
+    return transaction(() async {
+      final lama = await riwayatAwalUntuk(anakId);
+      if (lama != null && lama.statusData == StatusLokal.tersinkron) {
+        throw StateError('Riwayat imunisasi anak ini sudah dicatat.');
+      }
+      final id = lama?.id ?? const Uuid().v4();
+      await into(riwayatAwalLokal).insertOnConflictUpdate(RiwayatAwalLokalCompanion(
+        id: Value(id),
+        anakId: Value(anakId),
+        isiJson: Value(jsonEncode(isi)),
+        statusData: const Value(StatusLokal.pending),
+        statusServer: const Value(null),
+        pesanSync: const Value(null),
+        dataServerJson: const Value(null),
+        diubahLokal: Value(DateTime.now().millisecondsSinceEpoch),
+      ));
+      return id;
+    });
+  }
+
+  /// Ganti isian (mis. nama foto lokal -> nama file server) tanpa mengubah status.
+  Future<void> ubahIsiRiwayatAwal(String id, String isiJson) =>
+      (update(riwayatAwalLokal)..where((t) => t.id.equals(id)))
+          .write(RiwayatAwalLokalCompanion(isiJson: Value(isiJson)));
+
+  Future<RiwayatAwalRow?> riwayatAwalUntuk(String anakId) =>
+      (select(riwayatAwalLokal)
+            ..where((t) => t.anakId.equals(anakId))
+            ..orderBy([(t) => OrderingTerm.desc(t.diubahLokal)])
+            ..limit(1))
+          .getSingleOrNull();
+
+  Future<RiwayatAwalRow?> riwayatAwal(String id) =>
+      (select(riwayatAwalLokal)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+  Future<List<RiwayatAwalRow>> riwayatAwalPending({int batas = 20}) =>
+      (select(riwayatAwalLokal)
+            ..where((t) => t.statusData.equals(StatusLokal.pending))
+            ..orderBy([(t) => OrderingTerm.asc(t.diubahLokal)])
+            ..limit(batas))
+          .get();
+
+  /// Item untuk POST /sync/push (RiwayatAwalSyncInput di server).
+  Map<String, dynamic> itemPushRiwayatAwal(RiwayatAwalRow r) {
+    final isi = jsonDecode(r.isiJson);
+    return {
+      'tabel': 'riwayat_imunisasi_awal',
+      'id': r.id,
+      'version': 1,
+      'data': {
+        if (isi is Map) ...Map<String, dynamic>.from(isi),
+        'anak_id': r.anakId,
+      },
+    };
+  }
+
+  /// "Pakai data server": buang riwayat HP yang gagal terkirim; kartu server
+  /// (bila ada) disimpan sebagai salinan kartu imunisasi.
+  Future<void> pakaiDataServerRiwayatAwal(String anakId) {
+    return transaction(() async {
+      final r = await riwayatAwalUntuk(anakId);
+      if (r == null) return;
+      if (r.dataServerJson != null) {
+        await simpanInfo(kunciKartuImunisasi(anakId), r.dataServerJson!);
+      }
+      await (delete(riwayatAwalLokal)..where((t) => t.anakId.equals(anakId))).go();
+    });
   }
 
   // ------------------------------------------------------------------ data anak rujukan (offline)
@@ -588,6 +676,32 @@ class LocalDatabase extends _$LocalDatabase {
               ),
             );
           }
+        } else if (tabel == 'riwayat_imunisasi_awal') {
+          final r = await riwayatAwal(id);
+          final kartu = data is Map ? jsonEncode(data) : null;
+          if (status == StatusLokal.tersinkron) {
+            await (update(riwayatAwalLokal)..where((t) => t.id.equals(id))).write(
+              RiwayatAwalLokalCompanion(
+                statusData: const Value(StatusLokal.tersinkron),
+                statusServer: const Value(null),
+                pesanSync: const Value(null),
+                dataServerJson: Value(kartu),
+              ),
+            );
+          } else {
+            await (update(riwayatAwalLokal)..where((t) => t.id.equals(id))).write(
+              RiwayatAwalLokalCompanion(
+                statusData: const Value(StatusLokal.gagal),
+                statusServer: Value(status),
+                pesanSync: Value(pesan),
+                dataServerJson: Value(kartu),
+              ),
+            );
+          }
+          // Kartu imunisasi terbaru dari server menjadi salinan di HP.
+          if (r != null && kartu != null && status == StatusLokal.tersinkron) {
+            await simpanInfo(kunciKartuImunisasi(r.anakId), kartu);
+          }
         } else if (tabel == 'rujukan') {
           if (status == StatusLokal.tersinkron && data is Map) {
             await into(rujukanLokal).insertOnConflictUpdate(
@@ -674,26 +788,30 @@ class LocalDatabase extends _$LocalDatabase {
       'SELECT '
       '(SELECT COUNT(*) FROM pengukuran_lokal WHERE status_data = ?1) + '
       '(SELECT COUNT(*) FROM pemeriksaan_lokal WHERE status_data = ?1) + '
-      '(SELECT COUNT(*) FROM rujukan_lokal WHERE status_data = ?1) AS pending, '
+      '(SELECT COUNT(*) FROM rujukan_lokal WHERE status_data = ?1) + '
+      '(SELECT COUNT(*) FROM riwayat_awal_lokal WHERE status_data = ?1) AS pending, '
       '(SELECT COUNT(*) FROM pengukuran_lokal WHERE status_data = ?2) + '
       '(SELECT COUNT(*) FROM pemeriksaan_lokal WHERE status_data = ?2) + '
-      '(SELECT COUNT(*) FROM rujukan_lokal WHERE status_data = ?2) AS gagal, '
+      '(SELECT COUNT(*) FROM rujukan_lokal WHERE status_data = ?2) + '
+      '(SELECT COUNT(*) FROM riwayat_awal_lokal WHERE status_data = ?2) AS gagal, '
       '(SELECT MIN(d) FROM ('
       'SELECT diubah_lokal AS d FROM pengukuran_lokal WHERE status_data = ?1 '
       'UNION ALL SELECT diubah_lokal AS d FROM pemeriksaan_lokal WHERE status_data = ?1 '
-      'UNION ALL SELECT diubah_lokal AS d FROM rujukan_lokal WHERE status_data = ?1'
+      'UNION ALL SELECT diubah_lokal AS d FROM rujukan_lokal WHERE status_data = ?1 '
+      'UNION ALL SELECT diubah_lokal AS d FROM riwayat_awal_lokal WHERE status_data = ?1'
       ')) AS tertua, '
       // Jumlah hari (sesi) berbeda yang datanya belum terkirim.
       '(SELECT COUNT(DISTINCT h) FROM ('
       "SELECT date(diubah_lokal / 1000, 'unixepoch', 'localtime') AS h FROM pengukuran_lokal WHERE status_data = ?1 "
       "UNION ALL SELECT date(diubah_lokal / 1000, 'unixepoch', 'localtime') AS h FROM pemeriksaan_lokal WHERE status_data = ?1 "
-      "UNION ALL SELECT date(diubah_lokal / 1000, 'unixepoch', 'localtime') AS h FROM rujukan_lokal WHERE status_data = ?1"
+      "UNION ALL SELECT date(diubah_lokal / 1000, 'unixepoch', 'localtime') AS h FROM rujukan_lokal WHERE status_data = ?1 "
+      "UNION ALL SELECT date(diubah_lokal / 1000, 'unixepoch', 'localtime') AS h FROM riwayat_awal_lokal WHERE status_data = ?1"
       ')) AS sesi',
       variables: [
         Variable.withString(StatusLokal.pending),
         Variable.withString(StatusLokal.gagal),
       ],
-      readsFrom: {pengukuranLokal, pemeriksaanLokal, rujukanLokal},
+      readsFrom: {pengukuranLokal, pemeriksaanLokal, rujukanLokal, riwayatAwalLokal},
     ).watchSingle().map((r) {
       final tertua = r.readNullable<int>('tertua');
       return RingkasanAntrean(
@@ -730,6 +848,9 @@ class LocalDatabase extends _$LocalDatabase {
               ..where((t) => t.statusData.equals(StatusLokal.tersinkron)))
             .go();
         await delete(anakRujukanLokal).go();
+        await (delete(riwayatAwalLokal)
+              ..where((t) => t.statusData.equals(StatusLokal.tersinkron)))
+            .go();
       }
 
       await batch((b) {
@@ -901,6 +1022,9 @@ class LocalDatabase extends _$LocalDatabase {
             ..where((t) => t.statusData.equals(StatusLokal.tersinkron)))
           .go();
       await delete(anakRujukanLokal).go();
+      await (delete(riwayatAwalLokal)
+            ..where((t) => t.statusData.equals(StatusLokal.tersinkron)))
+          .go();
       await delete(infoSinkron).go();
     });
   }

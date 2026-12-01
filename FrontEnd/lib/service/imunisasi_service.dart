@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 import '../core/config/api_client.dart';
+import '../core/lokal/foto_lokal.dart';
+import '../core/lokal/local_database.dart';
 
 // ============================================================================
 // MODEL IMUNISASI
@@ -657,42 +661,134 @@ class ImunisasiService {
 
   // ---------------------------------------------------------------- jadwal & kartu
 
-  /// Jadwal imunisasi rutin (master, sama untuk semua anak).
+  static const _kunciMaster = 'jadwal_imunisasi_master';
+
+  /// Jadwal imunisasi rutin (master, sama untuk semua anak). Salinannya disimpan
+  /// di HP agar riwayat imunisasi awal dapat dicatat saat offline.
   Future<List<JadwalImunisasi>> jadwalMaster() async {
     try {
       final res = await ApiClient.dio.get('/imunisasi/jadwal');
-      return _l(_data(res.data)).map(JadwalImunisasi.fromJson).toList();
+      final list = _l(_data(res.data));
+      try {
+        await LocalDatabase.instance.simpanInfo(_kunciMaster, jsonEncode(list));
+      } catch (_) {}
+      return list.map(JadwalImunisasi.fromJson).toList();
     } on DioException catch (e) {
+      if (e.response == null) {
+        try {
+          final s = await LocalDatabase.instance.bacaInfo(_kunciMaster);
+          if (s != null && s.isNotEmpty) {
+            return _l(jsonDecode(s)).map(JadwalImunisasi.fromJson).toList();
+          }
+        } catch (_) {}
+      }
       throw Exception(_pesanError(e));
     }
   }
 
   /// Kartu imunisasi anak: jadwal dengan status, riwayat imunisasi, dan suplemen.
+  /// Setiap kartu yang berhasil diambil disimpan di HP; bila server tidak dapat
+  /// dihubungi, salinan di HP dipakai (agar imunisasi dapat dicatat offline).
   Future<KartuImunisasi> kartuAnak(String anakId) async {
     try {
       final res = await ApiClient.dio.get('/imunisasi/anak/$anakId');
-      return KartuImunisasi.fromJson(_m(_data(res.data)));
+      final data = _m(_data(res.data));
+      await _simpanKartuLokal(anakId, data);
+      return KartuImunisasi.fromJson(data);
     } on DioException catch (e) {
+      if (e.response == null) {
+        final lokal = await kartuAnakLokal(anakId);
+        if (lokal != null) return lokal;
+      }
       throw Exception(_pesanError(e));
     }
   }
 
+  Future<void> _simpanKartuLokal(String anakId, Map<String, dynamic> data) async {
+    try {
+      await LocalDatabase.instance
+          .simpanInfo(LocalDatabase.kunciKartuImunisasi(anakId), jsonEncode(data));
+    } catch (_) {
+      // Gagal menyimpan salinan tidak menggagalkan tampilan online.
+    }
+  }
+
+  /// Kartu imunisasi dari HP (salinan terakhir saat online); null bila belum ada.
+  /// Riwayat imunisasi awal yang dicatat di HP dan belum terkirim ikut ditandai
+  /// "sudah" agar dosis tersebut tidak diberikan dua kali.
+  Future<KartuImunisasi?> kartuAnakLokal(String anakId) async {
+    try {
+      final db = LocalDatabase.instance;
+      final s = await db.bacaInfo(LocalDatabase.kunciKartuImunisasi(anakId));
+      if (s == null || s.isEmpty) return null;
+      final data = _m(jsonDecode(s));
+      final r = await db.riwayatAwalUntuk(anakId);
+      if (r != null && r.statusData == StatusLokal.pending) {
+        _timpaRiwayatAwal(data, _m(jsonDecode(r.isiJson)));
+      }
+      return KartuImunisasi.fromJson(data);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Tandai dosis riwayat awal (isian HP) sebagai "sudah" pada kartu.
+  static void _timpaRiwayatAwal(Map<String, dynamic> kartu, Map<String, dynamic> isi) {
+    final items = _l(isi['items']);
+    if (items.isEmpty) return;
+    final jadwal = _l(kartu['jadwal']);
+    final riwayat = _l(kartu['riwayat']);
+    for (final x in items) {
+      final jid = _s(x['jenis_imunisasi_id']);
+      final dosis = _i(x['dosis_ke']);
+      for (final j in jadwal) {
+        final jenis = _m(j['jenis_imunisasi']);
+        if (_s(jenis['id']) != jid || _i(j['dosis_ke']) != dosis) continue;
+        final rw = <String, dynamic>{
+          'id': 'lokal-$jid-$dosis',
+          'jenis_imunisasi': jenis,
+          'dosis_ke': dosis,
+          'tanggal_pemberian': x['tanggal_pemberian'],
+          'tempat': x['tempat'],
+          'sumber': 'luar',
+          'status_konfirmasi': 'dikonfirmasi',
+        };
+        j['status'] = StatusImunisasi.sudah;
+        j['label_status'] = 'Sudah (menunggu sinkron)';
+        j['riwayat'] = rw;
+        riwayat.add(rw);
+      }
+    }
+    kartu['jadwal'] = jadwal;
+    kartu['riwayat'] = riwayat;
+  }
+
   // ---------------------------------------------------------------- foto bukti
 
-  /// Unggah foto bukti imunisasi dari luar; mengembalikan nama file di server.
-  Future<String> unggahBukti(String path) async {
+  /// Unggah foto bukti imunisasi; mengembalikan nama file di server.
+  ///
+  /// [bolehLokal] true (pencatatan bidan offline-first): bila server tidak dapat
+  /// dihubungi, foto disimpan di HP dan dikembalikan nama "lokal:..."; foto
+  /// diunggah otomatis saat sinkron (lihat [FotoLokal]).
+  Future<String> unggahBukti(String path, {bool bolehLokal = false}) async {
     try {
       final nama = path.split(RegExp(r'[\\/]')).last;
       final form = FormData.fromMap({'file': await MultipartFile.fromFile(path, filename: nama)});
       final res = await ApiClient.dio.post('/imunisasi/bukti', data: form);
       return _s(_m(_data(res.data))['nama']);
     } on DioException catch (e) {
+      if (bolehLokal && e.response == null) return FotoLokal.simpan(path);
       throw Exception(_pesanError(e));
     }
   }
 
   /// Ambil foto bukti (byte gambar) agar dapat ditampilkan dengan sesi login.
+  /// Foto yang masih tersimpan di HP (belum terunggah) dibaca dari HP.
   Future<List<int>> ambilBukti(String nama) async {
+    if (FotoLokal.adalah(nama)) {
+      final f = await FotoLokal.file(nama);
+      return f == null ? <int>[] : await f.readAsBytes();
+    }
     try {
       final res = await ApiClient.dio.get<List<int>>(
         '/imunisasi/bukti/$nama',

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../core/config/api_client.dart';
+import '../core/lokal/foto_lokal.dart';
 import '../core/lokal/kunci_lokal.dart';
 import '../core/lokal/local_database.dart';
 import '../core/token_storage.dart';
@@ -231,6 +233,12 @@ class SinkronService {
     // 3. Server merespons?
     if (!await _sehat()) return HasilSinkron.gagalJaringan;
 
+    // 4a. Bidan: foto bukti yang diambil saat offline diunggah lebih dulu, lalu
+    //     nama foto di isian diganti nama file dari server.
+    if (akun.role == 'bidan' && !await _unggahFotoTertunda(header)) {
+      return HasilSinkron.gagalJaringan;
+    }
+
     // 4. Push antrean (data lama lebih dulu) sampai habis. Data yang sudah dicoba
     //    pada sinkron ini tidak dikirim lagi (mis. dijawab error oleh server).
     final sudahDicoba = <String>{};
@@ -259,14 +267,75 @@ class SinkronService {
       final rows = await _db.pengukuranPending(batas: batas);
       return rows.map(_db.itemPushPengukuran).toList();
     }
-    // Bidan: pemeriksaan & rujukan digabung, data lama lebih dulu.
+    // Bidan: riwayat imunisasi awal, pemeriksaan & rujukan digabung, data lama
+    // lebih dulu (server mendahulukan riwayat imunisasi awal dalam satu paket).
+    final riwayat = await _db.riwayatAwalPending(batas: batas);
     final periksa = await _db.pemeriksaanPending(batas: batas);
     final rujuk = await _db.rujukanPending(batas: batas);
     final antrean = <(int, Map<String, dynamic>)>[
+      for (final x in riwayat) (x.diubahLokal, _db.itemPushRiwayatAwal(x)),
       for (final x in periksa) (x.diubahLokal, _db.itemPushPemeriksaan(x)),
       for (final x in rujuk) (x.diubahLokal, _db.itemPushRujukan(x)),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
     return antrean.take(batas).map((x) => x.$2).toList();
+  }
+
+  /// Unggah foto lokal yang dipakai data pending (riwayat imunisasi awal &
+  /// pemeriksaan bidan). false = gagal jaringan (push ditunda).
+  Future<bool> _unggahFotoTertunda(Map<String, String> header) async {
+    final peta = <String, String>{};
+    Future<bool> proses(String isiJson, Future<void> Function(String) simpan) async {
+      final isi = jsonDecode(isiJson);
+      final lokal = FotoLokal.cari(isi);
+      if (lokal.isEmpty) return true;
+      for (final n in lokal) {
+        if (peta.containsKey(n)) continue;
+        final f = await FotoLokal.file(n);
+        if (f == null) {
+          peta[n] = ''; // file hilang: data tetap dikirim tanpa foto
+          continue;
+        }
+        final nama = await _unggahFoto(f, header);
+        if (nama == null) return false;
+        peta[n] = nama;
+      }
+      await simpan(jsonEncode(FotoLokal.ganti(isi, peta)));
+      return true;
+    }
+
+    for (final r in await _db.riwayatAwalPending(batas: 500)) {
+      if (!await proses(r.isiJson, (s) => _db.ubahIsiRiwayatAwal(r.id, s))) return false;
+    }
+    for (final r in await _db.pemeriksaanPending(batas: 500)) {
+      if (!await proses(r.isiJson, (s) => _db.ubahIsiPemeriksaan(r.id, s))) return false;
+    }
+    for (final n in peta.keys) {
+      await FotoLokal.hapus(n);
+    }
+    return true;
+  }
+
+  Future<String?> _unggahFoto(File f, Map<String, String> header) async {
+    try {
+      final form = FormData.fromMap({
+        'file': await MultipartFile.fromFile(f.path, filename: f.uri.pathSegments.last),
+      });
+      final r = await _dio.post(
+        '/imunisasi/bukti',
+        data: form,
+        options: Options(
+          headers: header,
+          sendTimeout: const Duration(seconds: 30),
+          receiveTimeout: const Duration(seconds: 30),
+        ),
+      );
+      final d = _isi(r.data);
+      final nama = d is Map ? d['nama']?.toString() : null;
+      return (nama == null || nama.isEmpty) ? null : nama;
+    } on DioException catch (e) {
+      debugPrint('unggah foto gagal: ${e.type} ${e.response?.statusCode}');
+      return null;
+    }
   }
 
   Future<bool> _sehat() async {

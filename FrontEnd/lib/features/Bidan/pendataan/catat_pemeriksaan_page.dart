@@ -14,6 +14,7 @@ import '../../../service/kpsp_service.dart';
 import '../../OrangTua/pendaftaran/pendaftaran_page.dart' show RencanaAnakJadwal;
 import '../imunisasi/imunisasi_anak_page.dart';
 import '../imunisasi/imunisasi_lihat_body.dart' show tampilkanBuktiImunisasi;
+import '../../../core/lokal/foto_lokal.dart';
 import '../../../core/lokal/local_database.dart' show LocalDatabase;
 import 'detail_bidan_lokal.dart';
 
@@ -198,10 +199,16 @@ class _CatatPemeriksaanState extends State<CatatPemeriksaanPage>
       KartuImunisasi? kartu;
       String? gagalKartu;
       final anakId = (detail['anak'] is Map) ? (detail['anak']['id']?.toString() ?? '') : '';
-      if (hasilDetail.offline) {
-        gagalKartu = 'Kartu imunisasi tidak dapat dimuat saat offline.';
+      if (anakId.isNotEmpty && hasilDetail.offline) {
+        // Offline: pakai kartu imunisasi yang tersimpan di HP.
+        kartu = await _svcImunisasi.kartuAnakLokal(anakId);
+        if (kartu == null) {
+          gagalKartu = 'Kartu imunisasi anak ini belum tersimpan di HP. '
+              'Buka antrean sekali saat online agar imunisasi dapat dicatat offline.';
+        }
       } else if (anakId.isNotEmpty) {
         try {
+          // Online: dari server (salinannya disimpan di HP); jaringan putus: dari HP.
           kartu = await _svcImunisasi.kartuAnak(anakId);
         } catch (e) {
           gagalKartu = _pesanError(e);

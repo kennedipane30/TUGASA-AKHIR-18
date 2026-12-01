@@ -220,3 +220,54 @@ func (s *ImunisasiService) HapusImunisasiMandiri(bidanID uint, pos string, id uu
 	}
 	return s.repo.HapusImunisasiMandiri(id)
 }
+
+// ---------------------------------------------------------------- sinkron dari HP
+
+// RiwayatAwalSyncInput: riwayat imunisasi sebelum posyandu yang dicatat bidan di HP
+// (POST /sync/push, tabel riwayat_imunisasi_awal).
+type RiwayatAwalSyncInput struct {
+	AnakID uuid.UUID `json:"anak_id"`
+	RiwayatAwalBidanInput
+}
+
+// SimpanRiwayatAwalSync: simpan riwayat awal dari HP (offline-first).
+//   - riwayat anak belum dicatat         -> dicatat seperti biasa (CatatRiwayatAwal)
+//   - sudah dicatat dengan isi yang sama -> kiriman ulang HP, dianggap tersinkron
+//   - sudah dicatat dengan isi lain      -> dikunci (mis. dicatat dari HP lain);
+//     kartu imunisasi terbaru dikirim agar HP dapat memakai data server
+func (s *ImunisasiService) SimpanRiwayatAwalSync(bidanID uint, pos string, in RiwayatAwalSyncInput) (*KartuImunisasiResp, error) {
+	if in.AnakID == uuid.Nil {
+		return nil, validasi("anak_id wajib diisi")
+	}
+	anak, err := s.CekAkses(in.AnakID, bidanID, "bidan", pos)
+	if err != nil {
+		return nil, err
+	}
+	if anak.StatusRiwayatImunisasi == models.RiwayatImunisasiDikonfirmasi {
+		kartu, kerr := s.KartuAnak(anak.ID, bidanID, "bidan", pos)
+		if kerr != nil {
+			return nil, kerr
+		}
+		if s.riwayatAwalSudahTersimpan(anak.ID, in.RiwayatAwalBidanInput) {
+			return kartu, nil
+		}
+		return kartu, ErrSinkron{Status: models.StatusDataDikunci,
+			Pesan: "riwayat imunisasi anak ini sudah dicatat (mungkin dari HP lain); periksa kartu imunisasi anak"}
+	}
+	return s.CatatRiwayatAwal(bidanID, pos, anak.ID, in.RiwayatAwalBidanInput)
+}
+
+// riwayatAwalSudahTersimpan: semua dosis & imunisasi mandiri kiriman HP sudah ada di server.
+func (s *ImunisasiService) riwayatAwalSudahTersimpan(anakID uuid.UUID, in RiwayatAwalBidanInput) bool {
+	for _, x := range in.Items {
+		if !s.repo.RiwayatAda(anakID, x.JenisImunisasiID, x.DosisKe, nil) {
+			return false
+		}
+	}
+	for _, m := range in.Mandiri {
+		if !s.repo.ImunisasiMandiriAda(anakID, strings.TrimSpace(m.NamaImunisasi), m.DosisKe) {
+			return false
+		}
+	}
+	return true
+}

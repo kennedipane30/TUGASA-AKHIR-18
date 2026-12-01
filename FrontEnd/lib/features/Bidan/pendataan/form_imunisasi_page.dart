@@ -198,6 +198,7 @@ mixin _FormImunisasi<T extends StatefulWidget> on _FormPemeriksaan<T> {
     const pesan = 'Kunjungan pertama anak. Tanyakan kepada orang tua dan lihat Buku KIA: imunisasi apa saja '
         'yang pernah diterima anak di luar posyandu (rumah sakit, puskesmas, klinik, bidan praktik).';
     final menunggu = _riwayatLuar.where((r) => r.menungguKonfirmasi).length;
+    final gagalKirim = _detail?['riwayat_awal_gagal']?.toString();
 
     return kartuBidan(
       judul: 'Riwayat Imunisasi Sebelum Posyandu',
@@ -207,6 +208,19 @@ mixin _FormImunisasi<T extends StatefulWidget> on _FormPemeriksaan<T> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _info(pesan, ikon: Icons.record_voice_over_outlined, bg: AppColors.kuningMuda, fg: AppColors.kuning),
+          // riwayat yang dicatat di HP ditolak server
+          if (gagalKirim != null && gagalKirim.isNotEmpty) ...[
+            _info('Riwayat imunisasi dari HP gagal terkirim: $gagalKirim. '
+                'Pilih "Pakai data server" atau catat ulang riwayatnya.',
+                ikon: Icons.error_outline, bg: AppColors.merahMuda, fg: AppColors.merah),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: _pakaiDataServerRiwayatAwal,
+                child: const Text('Pakai data server', style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ],
           // catatan lama (mis. laporan orang tua sebelum fitur ini diubah): dicek dahulu
           if (_riwayatLuar.isNotEmpty) ...[
             const Padding(
@@ -446,7 +460,12 @@ class _FormRiwayatImunisasiAwalState extends State<_FormRiwayatImunisasiAwal> {
     final x = await ImagePicker().pickImage(source: sumber, maxWidth: 1600, imageQuality: 80);
     if (x == null) return null;
     try {
-      return await _svc.unggahBukti(x.path);
+      final nama = await _svc.unggahBukti(x.path, bolehLokal: true);
+      if (FotoLokal.adalah(nama) && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Offline: foto disimpan di HP dan diunggah otomatis saat online.')));
+      }
+      return nama;
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -535,13 +554,15 @@ class _FormRiwayatImunisasiAwalState extends State<_FormRiwayatImunisasiAwal> {
       _galat = null;
     });
     try {
-      await _svc.catatRiwayatAwal(anakId: widget.anakId, status: _status, items: items, mandiri: mandiri);
-      if (mounted) Navigator.pop(context, true);
+      // Offline-first: disimpan di HP lalu dikirim ke server (langsung bila online).
+      final pesan = await simpanRiwayatAwalLokal(
+          anakId: widget.anakId, status: _status, items: items, mandiri: mandiri);
+      if (mounted) Navigator.pop(context, pesan);
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _menyimpan = false;
-        _galat = e.toString().replaceFirst('Exception: ', '');
+        _galat = e is StateError ? e.message : e.toString().replaceFirst('Exception: ', '');
       });
     }
   }

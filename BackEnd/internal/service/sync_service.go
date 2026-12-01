@@ -34,6 +34,7 @@ const (
 	TabelSyncPengukuran  = "pengukuran"
 	TabelSyncPemeriksaan = "pemeriksaan_bidan"
 	TabelSyncRujukan     = "rujukan"
+	TabelSyncRiwayatAwal = "riwayat_imunisasi_awal"
 
 	// Status jawaban push per data (selain models.StatusDataTersinkron/Konflik/Dikunci).
 	StatusSyncDitolak = "ditolak" // data tidak valid / tidak ditemukan; HP menandai gagal
@@ -42,15 +43,21 @@ const (
 
 // urutanTabelSync: anak -> pendaftaran -> pengukuran (data induk lebih dulu).
 var urutanTabelSync = map[string]int{
-	TabelSyncAnak: 0, TabelSyncPendaftaran: 1, TabelSyncPengukuran: 2, TabelSyncPemeriksaan: 3,
-	TabelSyncRujukan: 4,
+	// riwayat imunisasi awal sebelum pemeriksaan bidan: imunisasi hari ini
+	// diperiksa terhadap riwayat anak.
+	TabelSyncAnak: 0, TabelSyncPendaftaran: 1, TabelSyncPengukuran: 2, TabelSyncRiwayatAwal: 3,
+	TabelSyncPemeriksaan: 4, TabelSyncRujukan: 5,
 }
 
 type SyncService struct {
 	repo      *repository.SyncRepository
 	pelayanan *PelayananService
 	rujukan   *RujukanService
+	imunisasi *ImunisasiService
 }
+
+// SetImunisasi: aktifkan sinkron riwayat imunisasi awal dari HP bidan.
+func (s *SyncService) SetImunisasi(i *ImunisasiService) { s.imunisasi = i }
 
 // SetRujukan: aktifkan sinkron rujukan (push buat/ubah & pull daftar rujukan).
 func (s *SyncService) SetRujukan(r *RujukanService) { s.rujukan = r }
@@ -156,6 +163,7 @@ var roleTabelSync = map[string]string{
 	TabelSyncPengukuran:  string(models.RoleKader),
 	TabelSyncPemeriksaan: string(models.RoleBidan),
 	TabelSyncRujukan:     string(models.RoleBidan),
+	TabelSyncRiwayatAwal: string(models.RoleBidan),
 }
 
 func (s *SyncService) pushSatu(userID uint, role, pos string, devID uuid.UUID, it ItemPush) HasilItemPush {
@@ -194,6 +202,26 @@ func (s *SyncService) pushSatu(userID uint, role, pos string, devID uuid.UUID, i
 		d, err := s.rujukan.SimpanSync(userID, pos, data, opsi)
 		if d != nil {
 			isiHasil(&h, d, d.Version, err)
+		} else {
+			isiHasil(&h, nil, 0, err)
+		}
+		return h
+	}
+
+	// Riwayat imunisasi awal: per anak (anak_id ada di dalam data).
+	if it.Tabel == TabelSyncRiwayatAwal {
+		if s.imunisasi == nil {
+			h.Status, h.Pesan = StatusSyncDitolak, "sinkron riwayat imunisasi belum aktif di server"
+			return h
+		}
+		var data RiwayatAwalSyncInput
+		if err := json.Unmarshal(it.Data, &data); err != nil {
+			h.Status, h.Pesan = StatusSyncDitolak, "data riwayat imunisasi tidak valid"
+			return h
+		}
+		k, err := s.imunisasi.SimpanRiwayatAwalSync(userID, pos, data)
+		if k != nil {
+			isiHasil(&h, k, 1, err)
 		} else {
 			isiHasil(&h, nil, 0, err)
 		}

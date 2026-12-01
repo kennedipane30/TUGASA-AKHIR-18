@@ -92,6 +92,7 @@ func Setup(db *gorm.DB) *gin.Engine {
 	// delta sync (offline-first): health, push antrean HP, pull perubahan
 	syncSvc := service.NewSyncService(repository.NewSyncRepository(db), pelayananSvc)
 	syncSvc.SetRujukan(rujukanSvc)
+	syncSvc.SetImunisasi(imunisasiSvc)
 	syncH := handler.NewSyncHandler(syncSvc)
 
 	api := r.Group("/api/v1")
@@ -131,7 +132,7 @@ func Setup(db *gorm.DB) *gin.Engine {
 	protected.DELETE("/perangkat/token", notifH.HapusToken)
 	// delta sync: perubahan data posyandu sejak sinkron terakhir (?since=, jam server)
 	protected.GET("/sync/pull", middleware.RoleRequired("kader", "bidan"), syncH.Pull)
-	// delta sync: kirim antrean HP (kader: pengukuran, bidan: pemeriksaan_bidan; maks. 20 per paket)
+	// delta sync: kirim antrean HP (kader: pengukuran; bidan: riwayat_imunisasi_awal, pemeriksaan_bidan, rujukan; maks. 20 per paket)
 	protected.POST("/sync/push", middleware.RoleRequired("kader", "bidan"), syncH.Push)
 
 	// sekretaris (satu akun per desa, hanya mengelola desanya sendiri)

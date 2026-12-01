@@ -180,6 +180,29 @@ class RujukanLokal extends Table {
   String get tableName => 'rujukan_lokal';
 }
 
+/// Riwayat imunisasi sebelum posyandu yang dicatat bidan di HP (kunjungan pertama
+/// anak). Satu baris per anak; dikirim lewat POST /sync/push (riwayat_imunisasi_awal).
+@DataClassName('RiwayatAwalRow')
+class RiwayatAwalLokal extends Table {
+  TextColumn get id => text()(); // UUID dibuat di HP
+  TextColumn get anakId => text()();
+  // Isian bidan: {status: sudah | belum_pernah, items: [...], mandiri: [...]}.
+  TextColumn get isiJson => text().withDefault(const Constant('{}'))();
+  TextColumn get statusData =>
+      text().withDefault(const Constant(StatusLokal.pending))();
+  TextColumn get statusServer => text().nullable()();
+  TextColumn get pesanSync => text().nullable()();
+  // Kartu imunisasi terbaru dari server (JSON) saat tersinkron / dikunci.
+  TextColumn get dataServerJson => text().nullable()();
+  IntColumn get diubahLokal => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  String get tableName => 'riwayat_awal_lokal';
+}
+
 /// Data anak untuk form rujukan (DataAnakRujukan server: identitas, orang tua,
 /// alamat, pemeriksaan terakhir), agar bidan dapat mencari anak & mengisi
 /// rujukan saat offline. Hanya diisi untuk akun bidan.
