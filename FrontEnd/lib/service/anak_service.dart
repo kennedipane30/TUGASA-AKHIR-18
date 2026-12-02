@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import '../core/config/api_client.dart';
 import '../core/lokal/cache_lokal.dart';
+import 'imunisasi_service.dart';
 
 // ============================================================================
 // MODEL SEMUA ANAK
@@ -518,20 +519,52 @@ class AnakService {
     }
   }
 
-  /// Simpan detail setiap anak di HP (paling sering sekali per 6 jam).
+  /// Dipanggil dari beranda: simpan daftar Semua Anak beserta detail dan kartu
+  /// imunisasi setiap anak di HP, agar dapat dibuka saat offline walaupun
+  /// halaman Semua Anak belum pernah dibuka.
+  Future<void> simpanUntukOffline() async {
+    if (!_offlineFirst) return;
+    try {
+      final d = DaftarAnak.fromJson(
+          await _ambil('$prefix/semua-anak', kunci: '$prefix/semua-anak'));
+      await _simpanDetailUntukOffline(d);
+    } catch (_) {
+      // offline / gagal: dicoba lagi saat beranda atau Semua Anak dibuka berikutnya
+    }
+  }
+
+  static final _sedangMenyimpan = <String>{};
+
+  /// Simpan detail & kartu imunisasi setiap anak di HP. Diulang paling cepat
+  /// tiap 10 menit supaya data baru ikut tersimpan. Satu anak gagal tidak
+  /// menghentikan anak berikutnya; berhenti bila koneksi ke server terputus.
   Future<void> _simpanDetailUntukOffline(DaftarAnak d) async {
     final tugas = 'detail_anak$prefix';
-    if (!await CacheLokal.perluJalan(tugas, const Duration(hours: 6))) return;
-    for (final a in d.anak.take(300)) {
-      if (a.anakId.isEmpty) continue;
-      final path = '$prefix/semua-anak/${a.anakId}';
-      try {
-        await CacheLokal.simpan(path, await _ambil(path, simpan: false));
-      } on DioException catch (e) {
-        if (e.response == null) return; // offline / jaringan putus: coba lagi lain kali
-      } catch (_) {}
+    if (_sedangMenyimpan.contains(tugas)) return;
+    if (!await CacheLokal.perluJalan(tugas, const Duration(minutes: 10))) return;
+    _sedangMenyimpan.add(tugas);
+    try {
+      final imunisasi = ImunisasiService();
+      for (final a in d.anak.take(300)) {
+        if (a.anakId.isEmpty) continue;
+        final path = '$prefix/semua-anak/${a.anakId}';
+        try {
+          await CacheLokal.simpan(path, await _ambil(path, simpan: false));
+        } on DioException catch (e) {
+          if (e.response == null) return; // offline / jaringan putus: coba lagi lain kali
+          continue;
+        } catch (_) {
+          continue;
+        }
+        // Kartu imunisasi (tab Imunisasi di detail anak).
+        try {
+          await imunisasi.kartuAnak(a.anakId);
+        } catch (_) {}
+      }
+      await CacheLokal.tandaiJalan(tugas);
+    } finally {
+      _sedangMenyimpan.remove(tugas);
     }
-    await CacheLokal.tandaiJalan(tugas);
   }
 
   /// Bidan: daftar anak berisiko (deteksi dini), urut dari risiko tertinggi.

@@ -37,22 +37,32 @@ class _DetailAkunPageState extends State<DetailAkunPage> {
 
   String _bersih(Object e) => e.toString().replaceFirst('Exception: ', '');
 
+  /// Pesan setelah perubahan: tersimpan di server, atau baru di HP.
+  String _hasil(String teks, bool terkirim) =>
+      terkirim ? teks : '$teks di HP. Berlaku setelah tersinkron saat online.';
+
   Future<void> _ubah() async {
-    final nama = await Navigator.push<String>(
+    final hasil = await Navigator.push<(String, bool)>(
       context,
       MaterialPageRoute(builder: (_) => EditAkunPage(akun: a, desa: widget.desa)),
     );
-    if (nama == null || !mounted) return;
-    Navigator.pop(context, 'Akun $nama diperbarui');
+    if (hasil == null || !mounted) return;
+    Navigator.pop(context, _hasil('Akun ${hasil.$1} diperbarui', hasil.$2));
+  }
+
+  Future<void> _buangPerubahan() async {
+    await _service.buangPerubahan(a);
+    if (!mounted) return;
+    Navigator.pop(context, 'Perubahan yang ditolak dibuang');
   }
 
   Future<void> _gantiStatus(bool nilai) async {
     setState(() => _proses = true);
     try {
-      await _service.setAktif(a.id, nilai);
+      final terkirim = await _service.setAktifAkun(a, nilai);
       if (!mounted) return;
       setState(() => _aktif = nilai);
-      _pesanKembali = 'Akun ${a.nama} ${nilai ? 'diaktifkan' : 'dinonaktifkan'}';
+      _pesanKembali = _hasil('Akun ${a.nama} ${nilai ? 'diaktifkan' : 'dinonaktifkan'}', terkirim);
       _snack(_pesanKembali!);
     } catch (e) {
       _snack(_bersih(e));
@@ -66,8 +76,9 @@ class _DetailAkunPageState extends State<DetailAkunPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Hapus akun?'),
-        content: Text(
-            'Akun ${a.nama} (${a.labelPeran} ${widget.desa}) akan dihapus dan tidak dapat login lagi.'),
+        content: Text(a.belumTersinkron
+            ? 'Akun ${a.nama} belum tersinkron. Akun ini akan dibatalkan dari HP.'
+            : 'Akun ${a.nama} (${a.labelPeran} ${widget.desa}) akan dihapus dan tidak dapat login lagi.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
           ElevatedButton(
@@ -82,9 +93,13 @@ class _DetailAkunPageState extends State<DetailAkunPage> {
     if (ya != true) return;
     setState(() => _proses = true);
     try {
-      await _service.hapus(a.id);
+      final terkirim = await _service.hapusAkun(a);
       if (!mounted) return;
-      Navigator.pop(context, 'Akun ${a.nama} dihapus');
+      Navigator.pop(
+          context,
+          a.belumTersinkron
+              ? 'Akun ${a.nama} dibatalkan'
+              : _hasil('Akun ${a.nama} dihapus', terkirim));
     } catch (e) {
       _snack(_bersih(e));
       if (mounted) setState(() => _proses = false);
@@ -92,6 +107,42 @@ class _DetailAkunPageState extends State<DetailAkunPage> {
   }
 
   // ------------------------------------------------------------------ tampilan
+
+  /// Keterangan sinkron: menunggu dikirim, atau ditolak server beserta alasannya.
+  Widget _bannerSinkron() {
+    final tolak = a.ditolak;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: tolak ? AppColors.merahMuda : AppColors.kuningMuda,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Icon(tolak ? Icons.error_outline : Icons.cloud_upload_outlined,
+              color: tolak ? AppColors.merah : AppColors.kuning),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              tolak
+                  ? 'Perubahan ditolak server: ${a.pesanSinkron}'
+                  : a.belumTersinkron
+                      ? 'Akun ini masih tersimpan di HP dan belum dapat dipakai login. '
+                          'Akun dibuat di server otomatis saat online.'
+                      : a.akanDihapus
+                          ? 'Hapus akun tersimpan di HP dan dikirim otomatis saat online.'
+                          : 'Perubahan tersimpan di HP dan berlaku setelah tersinkron saat online.',
+              style: const TextStyle(fontSize: 15, height: 1.35, color: _teksGelap),
+            ),
+          ),
+          if (tolak)
+            TextButton(onPressed: _proses ? null : _buangPerubahan, child: const Text('Buang')),
+        ],
+      ),
+    );
+  }
 
   Widget _baris(String label, String? nilai) {
     const gaya = TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.3, color: _teksGelap);
@@ -199,6 +250,7 @@ class _DetailAkunPageState extends State<DetailAkunPage> {
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
+                    if (a.labelSinkron.isNotEmpty) _bannerSinkron(),
                     _kartu(
                       judul: 'Data Akun',
                       kanan: Text(a.labelPeran,
@@ -245,7 +297,8 @@ class _DetailAkunPageState extends State<DetailAkunPage> {
                           Switch(
                             value: _aktif,
                             activeThumbColor: hijauHeaderAkun,
-                            onChanged: _proses ? null : _gantiStatus,
+                            // Akun baru yang belum tersinkron belum ada di server.
+                            onChanged: _proses || a.belumTersinkron ? null : _gantiStatus,
                           ),
                         ],
                       ),

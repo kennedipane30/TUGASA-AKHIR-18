@@ -12,6 +12,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/pages/checkin/qr_checkin_page.dart';
 import '../auth/auth_provider.dart';
 import 'akun/kelola_akun_page.dart';
+import '../../service/anak_service.dart' show AnakService;
 import '../../core/pages/anak/semua_anak_page.dart';
 import '../../core/pages/rekap/rekap_posyandu_page.dart';
 import 'imunisasi/imunisasi_page.dart';
@@ -44,6 +45,8 @@ class _AdminHomeState extends State<AdminHome> {
     // Riwayat pemeriksaan disimpan di HP di latar belakang agar dapat dibuka
     // saat offline walaupun halaman riwayat belum pernah dibuka.
     unawaited(simpanRiwayatSekretarisUntukOffline());
+    // Semua Anak + detail setiap anak juga disimpan untuk offline.
+    unawaited(const AnakService('/sekretaris').simpanUntukOffline());
   }
 
   /// GET /sekretaris/jadwal/riwayat: jadwal yang sudah berjalan beserta jumlah

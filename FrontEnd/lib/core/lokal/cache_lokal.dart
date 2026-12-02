@@ -58,6 +58,12 @@ class CacheLokal {
     } catch (_) {}
   }
 
+  /// Seperti [simpan], tetapi galat diteruskan. Dipakai untuk data yang tidak
+  /// boleh hilang diam-diam (mis. antrean perubahan akun yang belum terkirim).
+  static Future<void> simpanPasti(String kunci, dynamic data) async {
+    await LocalDatabase.instance.simpanInfo(await _kunci(_awalan, kunci), jsonEncode(data));
+  }
+
   static Future<dynamic> baca(String kunci) async {
     try {
       final s = await LocalDatabase.instance.bacaInfo(await _kunci(_awalan, kunci));

@@ -9,6 +9,7 @@ import '../../service/sinkron_service.dart';
 import '../../core/utils/posyandu.dart';
 import '../../core/pages/checkin/qr_checkin_page.dart';
 import '../OrangTua/pendaftaran/pendaftaran_page.dart';
+import '../../service/anak_service.dart' show AnakService;
 import '../../core/pages/anak/semua_anak_page.dart';
 import '../auth/auth_provider.dart';
 import 'pendataan/pendataan_page.dart';
@@ -42,6 +43,8 @@ class _KaderHomeState extends State<KaderHome> {
     // Riwayat pemeriksaan disimpan di HP di latar belakang agar dapat dibuka
     // saat offline walaupun halaman riwayat belum pernah dibuka.
     unawaited(simpanRiwayatKaderUntukOffline());
+    // Semua Anak + detail setiap anak juga disimpan untuk offline.
+    unawaited(const AnakService('/kader').simpanUntukOffline());
     // Sinkron berjalan otomatis (saat dibuka, setelah simpan, saat koneksi
     // kembali, dan berkala). Beranda dimuat ulang setiap kali sinkron selesai.
     SinkronService.instance.status.addListener(_saatStatusSinkron);

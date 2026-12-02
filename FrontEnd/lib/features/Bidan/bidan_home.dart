@@ -17,8 +17,6 @@ import 'rujukan/rujukan_page.dart';
 // Warna tampilan
 const _hijauTeks = Color(0xFF065F46);
 const _merah = Color(0xFFE11D48);
-const _biru = Color(0xFF2563EB);
-const _ungu = Color(0xFF9333EA);
 const _kuning = Color(0xFFD97706);
 const _teal = Color(0xFF0F766E);
 
@@ -39,6 +37,8 @@ class _BidanHomeState extends State<BidanHome> {
     // Riwayat pemeriksaan disimpan di HP di latar belakang agar dapat dibuka
     // saat offline walaupun halaman riwayat belum pernah dibuka.
     unawaited(simpanRiwayatBidanUntukOffline());
+    // Semua Anak + detail setiap anak juga disimpan untuk offline.
+    unawaited(const AnakService('/bidan').simpanUntukOffline());
   }
 
   void _bukaRekap() {
@@ -190,27 +190,6 @@ class _BidanHomeState extends State<BidanHome> {
           warna: _hijauTeks,
           judul: 'Semua\nAnak',
           onTap: _bukaAnak,
-        ),
-        ItemLayananHome(
-          aset: 'antropometri.png',
-          cadangan: Icons.balance_outlined,
-          warna: _biru,
-          judul: 'Antropo-\nmetri',
-          onTap: () => soon(context, 'Daftar verifikasi per sesi'),
-        ),
-        ItemLayananHome(
-          aset: 'imunisasi.png',
-          cadangan: Icons.vaccines_outlined,
-          warna: _hijauTeks,
-          judul: 'Imunisasi',
-          onTap: () => soon(context, 'Pencatatan imunisasi'),
-        ),
-        ItemLayananHome(
-          aset: 'vitamin_pmt.png',
-          cadangan: Icons.medication_outlined,
-          warna: _ungu,
-          judul: 'Vitamin\n& PMT',
-          onTap: () => soon(context, 'Pencatatan suplemen'),
         ),
         ItemLayananHome(
           aset: 'riwatar_pemeriksaan.png',

@@ -7,6 +7,7 @@ import '../../../core/utils/no_hp.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../auth/auth_provider.dart';
 import '../../../service/admin_service.dart';
+import '../../../service/sinkron_service.dart';
 import 'detail_akun_page.dart';
 import 'tambah_akun_page.dart';
 
@@ -195,6 +196,22 @@ class _AdminKelolaAkunPageState extends State<AdminKelolaAkunPage> {
   void initState() {
     super.initState();
     _muat();
+    // Muat ulang setelah sinkron selesai (perubahan akun dari HP sudah terkirim).
+    SinkronService.instance.status.addListener(_saatSinkron);
+  }
+
+  @override
+  void dispose() {
+    SinkronService.instance.status.removeListener(_saatSinkron);
+    super.dispose();
+  }
+
+  bool _sedangSinkron = false;
+
+  void _saatSinkron() {
+    final berjalan = SinkronService.instance.status.value.berjalan;
+    if (_sedangSinkron && !berjalan && mounted) _muat(tampilLoading: false);
+    _sedangSinkron = berjalan;
   }
 
   String get _desa {
@@ -232,7 +249,7 @@ class _AdminKelolaAkunPageState extends State<AdminKelolaAkunPage> {
   }
 
   Future<void> _tambah() async {
-    final nama = await Navigator.push<String>(
+    final hasil = await Navigator.push<(String, bool)>(
       context,
       MaterialPageRoute(
         builder: (_) => TambahAkunPage(
@@ -241,8 +258,11 @@ class _AdminKelolaAkunPageState extends State<AdminKelolaAkunPage> {
         ),
       ),
     );
-    if (nama == null) return;
-    _pesan('Akun $nama berhasil dibuat di $_desa');
+    if (hasil == null) return;
+    final (nama, terkirim) = hasil;
+    _pesan(terkirim
+        ? 'Akun $nama berhasil dibuat di $_desa'
+        : 'Akun $nama tersimpan di HP. Dapat dipakai login setelah tersinkron saat online.');
     await _muat(tampilLoading: false);
   }
 
@@ -417,6 +437,25 @@ class _AdminKelolaAkunPageState extends State<AdminKelolaAkunPage> {
                     children: [
                       bagianKartuAkun(
                           Icons.phone_outlined, 'No. HP', formatNoHp(a.noHp)),
+                      if (a.labelSinkron.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Row(
+                            children: [
+                              Icon(a.ditolak ? Icons.error_outline : Icons.cloud_upload_outlined,
+                                  size: 18,
+                                  color: a.ditolak ? AppColors.merah : AppColors.kuning),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(a.labelSinkron,
+                                    style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: a.ditolak ? AppColors.merah : AppColors.kuning)),
+                              ),
+                            ],
+                          ),
+                        ),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [

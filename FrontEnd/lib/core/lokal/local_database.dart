@@ -1060,10 +1060,14 @@ class LocalDatabase extends _$LocalDatabase {
       await (delete(riwayatAwalLokal)
             ..where((t) => t.statusData.equals(StatusLokal.tersinkron)))
           .go();
-      // Salinan halaman lihat data (cache:/cache_waktu:) disimpan per akun,
-      // jadi tidak ikut dihapus saat HP dipakai akun lain.
+      // Salinan halaman lihat data (cache:/cache_waktu:, disimpan per akun) dan
+      // kartu imunisasi anak tidak ikut dihapus saat HP dipakai akun lain.
       await (delete(infoSinkron)
-            ..where((t) => t.kunci.like('cache:%').not() & t.kunci.like('cache_waktu:%').not()))
+            ..where((t) =>
+                t.kunci.like('cache:%').not() &
+                t.kunci.like('cache_waktu:%').not() &
+                t.kunci.like('kartu_imunisasi:%').not() &
+                t.kunci.equals('jadwal_imunisasi_master').not()))
           .go();
     });
   }

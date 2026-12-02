@@ -121,15 +121,16 @@ class _EditAkunPageState extends State<EditAkunPage> {
       _galat = null;
     });
     try {
-      await _service.ubah(
-        widget.akun.id,
+      // Disimpan di HP dulu; perubahan berlaku setelah tersinkron ke server.
+      final terkirim = await _service.ubahAkun(
+        widget.akun,
         nama: _nama.text.trim(),
         noHp: noHpKeServer(_noHp.text),
         role: _peran,
         pin: pin.isEmpty ? null : pin,
       );
       if (!mounted) return;
-      Navigator.pop(context, _nama.text.trim());
+      Navigator.pop(context, (_nama.text.trim(), terkirim));
     } catch (e) {
       if (!mounted) return;
       setState(() {

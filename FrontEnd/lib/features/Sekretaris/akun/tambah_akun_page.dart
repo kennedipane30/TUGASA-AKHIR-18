@@ -121,14 +121,16 @@ class _TambahAkunPageState extends State<TambahAkunPage> {
       _galat = null;
     });
     try {
-      await _service.tambah(
+      // Disimpan di HP dulu; terkirim langsung bila online. Akun baru dapat
+      // dipakai login setelah tersinkron ke server.
+      final terkirim = await _service.tambah(
         nama: _nama.text.trim(),
         noHp: noHpKeServer(_noHp.text),
         pin: pin,
         role: _peran,
       );
       if (!mounted) return;
-      Navigator.pop(context, _nama.text.trim());
+      Navigator.pop(context, (_nama.text.trim(), terkirim));
     } catch (e) {
       if (!mounted) return;
       setState(() {

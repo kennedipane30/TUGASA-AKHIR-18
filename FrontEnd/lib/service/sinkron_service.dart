@@ -10,6 +10,7 @@ import 'package:workmanager/workmanager.dart';
 import '../core/config/api_client.dart';
 import '../core/lokal/cache_lokal.dart';
 import '../features/Bidan/pendataan/lokal/foto_lokal.dart';
+import '../features/Sekretaris/akun/lokal/akun_lokal.dart';
 import '../core/lokal/kunci_lokal.dart';
 import '../core/lokal/local_database.dart';
 import '../core/token_storage.dart';
@@ -252,6 +253,11 @@ class SinkronService {
     await _db.simpanInfo(LocalDatabase.infoPosyandu, akun.pemilik);
     if (akun.role == 'kader' || akun.role == 'bidan') {
       await _db.simpanInfo(kunciPeran, akun.pemilik);
+    }
+
+    // Sekretaris: kirim perubahan akun petugas (kelola akun) yang tersimpan di HP.
+    if (akun.role == 'sekretaris') {
+      return await AntreanAkun.kirim() ? HasilSinkron.berhasil : HasilSinkron.gagalJaringan;
     }
 
     // Hanya kader & bidan yang mengirim / mengambil data sinkron.
