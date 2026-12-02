@@ -162,20 +162,72 @@ Future<dynamic> _getServer(String path) async {
   return d;
 }
 
-/// Simpan riwayat 3 jadwal terakhir (daftar anak + hasil + foto bukti setiap anak) di HP agar
-/// dapat dibuka saat offline. Paling sering sekali per jam.
+/// Dipanggil dari beranda: simpan riwayat di HP untuk offline tanpa perlu
+/// membuka halaman riwayat lebih dulu.
+Future<void> simpanRiwayatKaderUntukOffline() async {
+  try {
+    final d = await _get('$_prefix/jadwal');
+    await _simpanRiwayatUntukOffline(_daftarPeta(d));
+  } catch (_) {
+    // offline / gagal: dicoba lagi saat beranda atau riwayat dibuka berikutnya
+  }
+}
+
+bool _sedangMenyimpan = false;
+
+/// Simpan riwayat 3 jadwal posyandu terakhir yang SUDAH berlangsung (daftar anak,
+/// hasil setiap anak, dan foto bukti) di HP agar dapat dibuka saat offline.
+/// Jadwal yang belum berlangsung dilewati karena belum berisi data.
+/// Diulang paling cepat tiap 10 menit, supaya data baru ikut tersimpan.
 Future<void> _simpanRiwayatUntukOffline(List<Map<String, dynamic>> jadwal) async {
   const tugas = 'riwayat$_prefix';
-  if (!await CacheLokal.perluJalan(tugas, const Duration(hours: 1))) return;
+  if (_sedangMenyimpan) return;
+  if (!await CacheLokal.perluJalan(tugas, const Duration(minutes: 10))) return;
+  _sedangMenyimpan = true;
   try {
-    await CacheLokal.simpan('/imunisasi', await _getServer('/imunisasi'));
-    for (final j in jadwal.take(3)) {
-      final pathAnak = '$_prefix/jadwal/${_teks(j['id'])}/anak';
-      final anak = await _getServer(pathAnak);
-      await CacheLokal.simpan(pathAnak, anak);
-      for (final a in _daftarPeta(anak)) {
-        final pid = _teks(a['pendaftaran_id']);
-        if (pid.isEmpty) continue;
+    try {
+      await CacheLokal.simpan('/imunisasi', await _getServer('/imunisasi'));
+    } on DioException catch (e) {
+      if (e.response == null) return; // offline
+    }
+
+    final kini = DateTime.now();
+    final besok = DateTime(kini.year, kini.month, kini.day).add(const Duration(days: 1));
+    final sudah = jadwal.where((j) {
+      final t = _tgl(j['tanggal']);
+      return t != null && t.isBefore(besok);
+    }).toList()
+      ..sort((a, b) => _tgl(b['tanggal'])!.compareTo(_tgl(a['tanggal'])!));
+
+    for (final j in sudah.take(3)) {
+      if (!await _simpanJadwalUntukOffline(_teks(j['id']))) return; // offline
+    }
+    await CacheLokal.tandaiJalan(tugas);
+  } catch (_) {
+    // gagal: dicoba lagi lain kali
+  } finally {
+    _sedangMenyimpan = false;
+  }
+}
+
+/// Simpan daftar anak satu jadwal beserta hasil & foto bukti setiap anak.
+/// [anak] diisi bila daftarnya sudah diambil (tidak perlu diambil ulang).
+/// Mengembalikan false bila koneksi ke server terputus.
+Future<bool> _simpanJadwalUntukOffline(String jadwalId,
+    {List<Map<String, dynamic>>? anak}) async {
+  if (jadwalId.isEmpty) return true;
+  try {
+    var daftar = anak;
+    if (daftar == null) {
+      final pathAnak = '$_prefix/jadwal/$jadwalId/anak';
+      final d = await _getServer(pathAnak);
+      await CacheLokal.simpan(pathAnak, d);
+      daftar = _daftarPeta(d);
+    }
+    for (final a in daftar) {
+      final pid = _teks(a['pendaftaran_id']);
+      if (pid.isEmpty) continue;
+      try {
         final pathHasil = '$_prefix/pendaftaran/$pid';
         final hasil = await _getServer(pathHasil);
         await CacheLokal.simpan(pathHasil, hasil);
@@ -186,11 +238,14 @@ Future<void> _simpanRiwayatUntukOffline(List<Map<String, dynamic>> jadwal) async
             await ImunisasiService().ambilBukti(foto);
           } catch (_) {}
         }
+      } on DioException catch (e) {
+        if (e.response == null) return false; // offline
+        // anak ini gagal (mis. belum ada hasil): lanjut ke anak berikutnya
       }
     }
-    await CacheLokal.tandaiJalan(tugas);
-  } catch (_) {
-    // offline / gagal: dicoba lagi saat halaman dibuka berikutnya
+    return true;
+  } on DioException catch (e) {
+    return e.response != null;
   }
 }
 

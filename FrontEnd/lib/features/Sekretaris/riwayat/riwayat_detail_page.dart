@@ -28,6 +28,8 @@ class _DaftarAnakPageState extends State<_DaftarAnakPage> {
     try {
       final d = await _get('$_prefix/jadwal/${widget.jadwalId}/anak');
       final list = _daftarPeta(d);
+      // Hasil setiap anak di jadwal ini ikut disimpan di HP untuk offline.
+      unawaited(_simpanJadwalUntukOffline(widget.jadwalId, anak: list));
       list.sort((a, b) => (int.tryParse(_teks(a['nomor_antrean'])) ?? 1 << 30)
           .compareTo(int.tryParse(_teks(b['nomor_antrean'])) ?? 1 << 30));
       if (!mounted) return;

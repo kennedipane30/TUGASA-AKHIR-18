@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
@@ -40,6 +41,9 @@ class _AdminHomeState extends State<AdminHome> {
   void initState() {
     super.initState();
     _muatHadir();
+    // Riwayat pemeriksaan disimpan di HP di latar belakang agar dapat dibuka
+    // saat offline walaupun halaman riwayat belum pernah dibuka.
+    unawaited(simpanRiwayatSekretarisUntukOffline());
   }
 
   /// GET /sekretaris/jadwal/riwayat: jadwal yang sudah berjalan beserta jumlah

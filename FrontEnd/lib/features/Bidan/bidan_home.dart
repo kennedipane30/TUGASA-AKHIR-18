@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -34,6 +36,9 @@ class _BidanHomeState extends State<BidanHome> {
   void initState() {
     super.initState();
     _muatBerisiko();
+    // Riwayat pemeriksaan disimpan di HP di latar belakang agar dapat dibuka
+    // saat offline walaupun halaman riwayat belum pernah dibuka.
+    unawaited(simpanRiwayatBidanUntukOffline());
   }
 
   void _bukaRekap() {

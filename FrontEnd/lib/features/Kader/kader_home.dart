@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -37,6 +39,9 @@ class _KaderHomeState extends State<KaderHome> {
   void initState() {
     super.initState();
     _muat();
+    // Riwayat pemeriksaan disimpan di HP di latar belakang agar dapat dibuka
+    // saat offline walaupun halaman riwayat belum pernah dibuka.
+    unawaited(simpanRiwayatKaderUntukOffline());
     // Sinkron berjalan otomatis (saat dibuka, setelah simpan, saat koneksi
     // kembali, dan berkala). Beranda dimuat ulang setiap kali sinkron selesai.
     SinkronService.instance.status.addListener(_saatStatusSinkron);

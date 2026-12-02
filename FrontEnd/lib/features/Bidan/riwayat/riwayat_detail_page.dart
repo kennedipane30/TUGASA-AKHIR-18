@@ -30,6 +30,8 @@ class _DaftarAnakPageState extends State<_DaftarAnakPage> {
     try {
       final d = await _get('$_prefix/jadwal/${widget.jadwalId}/anak');
       final list = _daftarPeta(d);
+      // Hasil setiap anak di jadwal ini ikut disimpan di HP untuk offline.
+      unawaited(_simpanJadwalUntukOffline(widget.jadwalId, anak: list));
 
       // Urutan dari server: siapa yang check-in lebih dulu.
 

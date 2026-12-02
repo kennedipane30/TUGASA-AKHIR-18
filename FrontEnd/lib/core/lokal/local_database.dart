@@ -1060,7 +1060,11 @@ class LocalDatabase extends _$LocalDatabase {
       await (delete(riwayatAwalLokal)
             ..where((t) => t.statusData.equals(StatusLokal.tersinkron)))
           .go();
-      await delete(infoSinkron).go();
+      // Salinan halaman lihat data (cache:/cache_waktu:) disimpan per akun,
+      // jadi tidak ikut dihapus saat HP dipakai akun lain.
+      await (delete(infoSinkron)
+            ..where((t) => t.kunci.like('cache:%').not() & t.kunci.like('cache_waktu:%').not()))
+          .go();
     });
   }
 

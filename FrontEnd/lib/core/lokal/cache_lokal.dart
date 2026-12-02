@@ -4,17 +4,37 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../token_storage.dart';
 import 'local_database.dart';
 
 /// Salinan jawaban server (GET) di HP agar halaman lihat data (Semua Anak,
 /// Riwayat Pemeriksaan, Imunisasi Anak) tetap dapat dibuka saat offline.
-/// Dipakai akun sekretaris, kader & bidan; salinan ikut dibersihkan saat HP
-/// dipakai akun atau posyandu lain (lihat SinkronService).
+/// Dipakai akun sekretaris, kader & bidan. Salinan disimpan per akun
+/// (id akun + posyandu dari token login), jadi HP yang dipakai bergantian
+/// beberapa akun tidak saling menghapus salinan, dan setiap akun hanya
+/// membaca salinannya sendiri.
 class CacheLokal {
   CacheLokal._();
 
   static const _awalan = 'cache:';
   static const _awalanWaktu = 'cache_waktu:';
+
+  /// "uid|pos" dari token login; kosong bila belum login.
+  static Future<String> _akun() async {
+    try {
+      final t = await TokenStorage.read();
+      if (t == null) return '';
+      final b = t.split('.');
+      if (b.length != 3) return '';
+      final isi = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(b[1]))));
+      if (isi is! Map) return '';
+      return '${isi['uid'] ?? ''}|${isi['pos'] ?? ''}';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static Future<String> _kunci(String awalan, String kunci) async => '$awalan${await _akun()}:$kunci';
 
   /// Ambil dari server lalu simpan salinannya. Bila server tidak dapat dihubungi
   /// (tidak ada jawaban), pakai salinan terakhir di HP; bila belum ada salinan,
@@ -34,13 +54,13 @@ class CacheLokal {
 
   static Future<void> simpan(String kunci, dynamic data) async {
     try {
-      await LocalDatabase.instance.simpanInfo('$_awalan$kunci', jsonEncode(data));
+      await LocalDatabase.instance.simpanInfo(await _kunci(_awalan, kunci), jsonEncode(data));
     } catch (_) {}
   }
 
   static Future<dynamic> baca(String kunci) async {
     try {
-      final s = await LocalDatabase.instance.bacaInfo('$_awalan$kunci');
+      final s = await LocalDatabase.instance.bacaInfo(await _kunci(_awalan, kunci));
       return s == null ? null : jsonDecode(s);
     } catch (_) {
       return null;
@@ -81,7 +101,7 @@ class CacheLokal {
 
   static Future<bool> adaFoto(String nama) async => (await bacaFoto(nama)) != null;
 
-  /// Hapus semua salinan foto (saat HP dipakai akun / posyandu lain).
+  /// Hapus semua salinan foto.
   static Future<void> hapusSemuaFoto() async {
     try {
       final d = await _folderFoto();
@@ -114,7 +134,7 @@ class CacheLokal {
   /// untuk membatasi penyimpanan data offline di latar belakang.
   static Future<bool> perluJalan(String nama, Duration jeda) async {
     try {
-      final s = await LocalDatabase.instance.bacaInfo('$_awalanWaktu$nama');
+      final s = await LocalDatabase.instance.bacaInfo(await _kunci(_awalanWaktu, nama));
       final lalu = int.tryParse(s ?? '');
       final kini = DateTime.now().millisecondsSinceEpoch;
       return lalu == null || kini - lalu >= jeda.inMilliseconds;
@@ -127,7 +147,7 @@ class CacheLokal {
   static Future<void> tandaiJalan(String nama) async {
     try {
       await LocalDatabase.instance
-          .simpanInfo('$_awalanWaktu$nama', '${DateTime.now().millisecondsSinceEpoch}');
+          .simpanInfo(await _kunci(_awalanWaktu, nama), '${DateTime.now().millisecondsSinceEpoch}');
     } catch (_) {}
   }
 }
