@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/config/api_client.dart';
+import '../../../core/lokal/cache_lokal.dart';
 import '../../../core/theme/app_colors.dart';
 import 'jadwal_page.dart';
 import 'riwayat_jadwal_detail_page.dart';
@@ -69,6 +70,26 @@ Widget _judulTebal(String teks) {
 }
 
 /// Daftar tanggal jadwal yang sudah selesai. Ketuk tanggal untuk melihat detailnya.
+const _kunciRiwayatJadwal = '/sekretaris/jadwal/riwayat';
+
+Future<dynamic> _ambilRiwayatJadwalServer() async {
+  final r = await ApiClient.dio.get(_kunciRiwayatJadwal,
+      options: Options(receiveTimeout: const Duration(seconds: 15)));
+  dynamic d = r.data;
+  if (d is Map && d.containsKey('data')) d = d['data'];
+  return d;
+}
+
+/// Riwayat jadwal (sudah berjalan, beserta jumlah pendaftar / check-in / tidak
+/// hadir): dari server (salinannya disimpan di HP per akun), atau salinan
+/// terakhir di HP saat offline. Dipakai halaman ini dan beranda sekretaris.
+Future<dynamic> ambilRiwayatJadwal() =>
+    CacheLokal.ambil(_kunciRiwayatJadwal, _ambilRiwayatJadwalServer);
+
+/// Simpan riwayat jadwal di HP (dipanggil lewat simpanJadwalUntukOffline).
+Future<void> simpanRiwayatJadwalUntukOffline() async =>
+    CacheLokal.simpan(_kunciRiwayatJadwal, await _ambilRiwayatJadwalServer());
+
 class AdminRiwayatJadwalPage extends StatefulWidget {
   const AdminRiwayatJadwalPage({super.key});
 
@@ -89,10 +110,7 @@ class _AdminRiwayatJadwalPageState extends State<AdminRiwayatJadwalPage> {
 
   Future<void> _muat() async {
     try {
-      final r = await ApiClient.dio.get('/sekretaris/jadwal/riwayat',
-          options: Options(receiveTimeout: const Duration(seconds: 15)));
-      dynamic d = r.data;
-      if (d is Map && d.containsKey('data')) d = d['data'];
+      final d = await ambilRiwayatJadwal();
       final list = <RiwayatJadwal>[];
       if (d is List) {
         for (final e in d) {

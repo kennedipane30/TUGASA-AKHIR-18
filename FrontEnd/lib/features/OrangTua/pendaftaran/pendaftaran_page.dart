@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/config/api_client.dart';
+import '../../../core/lokal/cache_lokal.dart';
 import '../../../core/theme/app_colors.dart';
 import '../riwayat/pemeriksaan_page.dart' show OrangTuaPemeriksaanPage;
 import 'kartu_antrean_page.dart';
@@ -153,15 +154,36 @@ class JadwalTerdekatData {
   static DateTime? _waktu(dynamic v) =>
       DateTime.tryParse(v?.toString() ?? '')?.toLocal();
 
-  /// GET /jadwal/terdekat. Mengembalikan null bila tidak ada jadwal aktif
-  /// (jadwal berstatus dibatalkan tidak pernah ditampilkan).
-  static Future<JadwalTerdekatData?> ambil() async {
+  static const _kunciSalinan = '/jadwal/terdekat';
+
+  static Future<dynamic> _server() async {
     final r = await ApiClient.dio.get(
       '/jadwal/terdekat',
       options: Options(receiveTimeout: const Duration(seconds: 15)),
     );
     dynamic d = r.data;
     if (d is Map && d.containsKey('data')) d = d['data'];
+    return d;
+  }
+
+  /// GET /jadwal/terdekat. Mengembalikan null bila tidak ada jadwal aktif
+  /// (jadwal berstatus dibatalkan tidak pernah ditampilkan).
+  ///
+  /// Setiap jawaban server disalin ke HP (per akun). Dengan [bolehSalinan]
+  /// (beranda orang tua), salinan terakhir dipakai saat offline; tanpanya
+  /// galat tetap diteruskan seperti sebelumnya.
+  static Future<JadwalTerdekatData?> ambil({bool bolehSalinan = false}) async {
+    final dynamic d;
+    if (bolehSalinan) {
+      d = await CacheLokal.ambil(_kunciSalinan, _server);
+    } else {
+      d = await _server();
+      await CacheLokal.simpan(_kunciSalinan, d);
+    }
+    return _dariData(d);
+  }
+
+  static JadwalTerdekatData? _dariData(dynamic d) {
     if (d is! Map) return null;
 
     final jRaw = d['jadwal'];

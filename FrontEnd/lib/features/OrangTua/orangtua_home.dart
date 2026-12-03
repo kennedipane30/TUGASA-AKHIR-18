@@ -120,13 +120,23 @@ class _OrangTuaHomeState extends State<OrangTuaHome> {
     _kunciGizi.currentState?.muatUlang();
     JadwalTerdekatData? jadwal;
     try {
-      jadwal = await JadwalTerdekatData.ambil();
+      // Jadwal terdekat: salinan di HP dipakai saat offline.
+      jadwal = await JadwalTerdekatData.ambil(bolehSalinan: true);
+      // Kartu antrean anak yang sudah terdaftar juga disimpan untuk offline.
+      final j = jadwal;
+      if (j != null) {
+        unawaited(simpanKartuAntreanUntukOffline(
+          j.id,
+          [for (final a in j.anak) if (a.status != 'belum_daftar') a.anakId],
+        ));
+      }
     } catch (_) {
       jadwal = null;
     }
 
     try {
-      final data = await KeluargaApi.ambil();
+      // Data anak: salinan di HP (disimpan per akun) dipakai saat offline.
+      final data = await RiwayatOrangTuaLokal.keluarga();
       final daftar = ((data['anak'] as List?) ?? [])
           .map((e) => DataAnak.fromApi(Map<String, dynamic>.from(e as Map)))
           .toList();

@@ -1,12 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'jadwal/jadwal_page.dart';
+import 'jadwal/riwayat_jadwal_page.dart' show ambilRiwayatJadwal;
 import 'riwayat/riwayat_page.dart';
-import '../../core/config/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/pages/checkin/qr_checkin_page.dart';
@@ -56,6 +55,10 @@ class _AdminHomeState extends State<AdminHome> {
     unawaited(RekapService().simpanUntukOffline('/sekretaris'));
     // QR check-in juga disimpan agar dapat ditampilkan saat offline.
     unawaited(simpanQrCheckinUntukOffline('sekretaris'));
+    // Log aktivitas (halaman pertama) juga disimpan untuk offline.
+    unawaited(simpanLogAktivitasUntukOffline());
+    // Daftar jadwal & riwayat jadwal juga disimpan untuk offline.
+    unawaited(simpanJadwalUntukOffline());
     // Statistik & jadwal imunisasi juga disimpan untuk offline.
     unawaited(ImunisasiService().simpanUntukOffline());
   }
@@ -64,12 +67,8 @@ class _AdminHomeState extends State<AdminHome> {
   /// pendaftar, check-in, dan tidak hadir. Diambil 6 jadwal terakhir.
   Future<void> _muatHadir() async {
     try {
-      final r = await ApiClient.dio.get(
-        '/sekretaris/jadwal/riwayat',
-        options: Options(receiveTimeout: const Duration(seconds: 15)),
-      );
-      dynamic d = r.data;
-      if (d is Map && d.containsKey('data')) d = d['data'];
+      // Dari server, atau salinan di HP saat offline (sama dengan Riwayat Jadwal).
+      final d = await ambilRiwayatJadwal();
       final list = <_TitikHadir>[];
       if (d is List) {
         for (final e in d) {

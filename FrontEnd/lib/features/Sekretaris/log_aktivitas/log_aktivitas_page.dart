@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/config/api_client.dart';
+import '../../../core/lokal/cache_lokal.dart';
 import '../../../core/theme/app_colors.dart';
 
 // ---------------------------------------------------------------------------
@@ -37,6 +38,40 @@ const _saring = [
   ('kader', 'Kader'),
   ('orang_tua', 'Orang Tua'),
 ];
+
+const _perHalamanLog = 30;
+
+/// Kunci salinan di HP untuk halaman pertama log per saringan peran.
+String _kunciLog(String role) => '/sekretaris/log-aktivitas?role=$role';
+
+Future<dynamic> _ambilLogServer(String role, int halaman) async {
+  final r = await ApiClient.dio.get(
+    '/sekretaris/log-aktivitas',
+    queryParameters: {
+      if (role.isNotEmpty) 'role': role,
+      'halaman': halaman,
+      'per_halaman': _perHalamanLog,
+    },
+    options: Options(receiveTimeout: const Duration(seconds: 15)),
+  );
+  return r.data;
+}
+
+/// Dipanggil dari beranda sekretaris: simpan halaman pertama log aktivitas
+/// (semua saringan peran) di HP agar dapat dilihat saat offline walaupun
+/// halamannya belum pernah dibuka. Diulang paling cepat tiap 10 menit.
+Future<void> simpanLogAktivitasUntukOffline() async {
+  const tugas = 'log_aktivitas';
+  if (!await CacheLokal.perluJalan(tugas, const Duration(minutes: 10))) return;
+  try {
+    for (final (role, _) in _saring) {
+      await CacheLokal.simpan(_kunciLog(role), await _ambilLogServer(role, 1));
+    }
+    await CacheLokal.tandaiJalan(tugas);
+  } on DioException {
+    // offline / gagal: dicoba lagi saat beranda dibuka berikutnya
+  }
+}
 
 String _labelRole(String r) => switch (r) {
       'sekretaris' => 'Sekretaris',
@@ -97,8 +132,6 @@ class LogAktivitasPage extends StatefulWidget {
 }
 
 class _LogAktivitasPageState extends State<LogAktivitasPage> {
-  static const _perHalaman = 30;
-
   final List<_Aktivitas> _data = [];
   String _role = '';
   int _halaman = 1;
@@ -126,16 +159,24 @@ class _LogAktivitasPageState extends State<LogAktivitasPage> {
       }
     });
     try {
-      final r = await ApiClient.dio.get(
-        '/sekretaris/log-aktivitas',
-        queryParameters: {
-          if (_role.isNotEmpty) 'role': _role,
-          'halaman': halaman,
-          'per_halaman': _perHalaman,
-        },
-        options: Options(receiveTimeout: const Duration(seconds: 15)),
-      );
-      final body = r.data is Map ? Map<String, dynamic>.from(r.data as Map) : <String, dynamic>{};
+      // Halaman pertama: dari server lalu disalin ke HP (per akun); saat
+      // offline salinan terakhir dipakai. Halaman berikutnya tetap dari server.
+      dynamic data;
+      var dariHp = false;
+      if (halaman == 1) {
+        try {
+          data = await _ambilLogServer(_role, 1);
+          await CacheLokal.simpan(_kunciLog(_role), data);
+        } on DioException catch (e) {
+          if (e.response != null) rethrow;
+          data = await CacheLokal.baca(_kunciLog(_role));
+          if (data == null) rethrow;
+          dariHp = true;
+        }
+      } else {
+        data = await _ambilLogServer(_role, halaman);
+      }
+      final body = data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
       final list = ((body['data'] as List?) ?? [])
           .whereType<Map>()
           .map((e) => _Aktivitas.fromApi(Map<String, dynamic>.from(e)))
@@ -146,6 +187,8 @@ class _LogAktivitasPageState extends State<LogAktivitasPage> {
         _data.addAll(list);
         _halaman = halaman;
         _total = int.tryParse(body['total']?.toString() ?? '') ?? _data.length;
+        // Salinan HP hanya berisi halaman pertama: tidak ada "muat lagi".
+        if (dariHp) _total = _data.length;
         _memuat = false;
         _memuatLagi = false;
       });

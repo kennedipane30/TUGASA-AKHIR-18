@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/config/api_client.dart';
+import '../../../core/lokal/cache_lokal.dart';
+import '../../../service/koneksi_service.dart';
 import '../../../core/theme/app_colors.dart';
 import 'edit_jadwal_page.dart';
 import 'riwayat_jadwal_page.dart';
@@ -282,6 +284,28 @@ class AdminJadwalPage extends StatefulWidget {
   State<AdminJadwalPage> createState() => _AdminJadwalPageState();
 }
 
+Future<dynamic> _ambilJadwalServer() async =>
+    (await ApiClient.dio.get('/jadwal', options: opsiJadwal)).data;
+
+/// Daftar jadwal: dari server (salinannya disimpan di HP per akun), atau
+/// salinan terakhir di HP saat offline.
+Future<dynamic> ambilJadwalSekretaris() => CacheLokal.ambil('/jadwal', _ambilJadwalServer);
+
+/// Dipanggil dari beranda sekretaris: simpan daftar jadwal dan riwayat jadwal
+/// di HP agar dapat dilihat saat offline walaupun halamannya belum pernah
+/// dibuka. Diulang paling cepat tiap 10 menit.
+Future<void> simpanJadwalUntukOffline() async {
+  const tugas = 'jadwal_sekretaris';
+  if (!await CacheLokal.perluJalan(tugas, const Duration(minutes: 10))) return;
+  try {
+    await CacheLokal.simpan('/jadwal', await _ambilJadwalServer());
+    await simpanRiwayatJadwalUntukOffline();
+    await CacheLokal.tandaiJalan(tugas);
+  } on DioException {
+    // offline / gagal: dicoba lagi saat beranda dibuka berikutnya
+  }
+}
+
 class _AdminJadwalPageState extends State<AdminJadwalPage> {
   List<JadwalItem> _daftar = [];
   bool _memuat = true;
@@ -295,8 +319,7 @@ class _AdminJadwalPageState extends State<AdminJadwalPage> {
 
   Future<void> _muat() async {
     try {
-      final r = await ApiClient.dio.get('/jadwal', options: opsiJadwal);
-      final list = _ambilList(r.data)
+      final list = _ambilList(await ambilJadwalSekretaris())
           .map((e) => JadwalItem.fromApi(Map<String, dynamic>.from(e as Map)))
           .where((j) => j.status != 'dibatalkan')
           .toList();
@@ -322,7 +345,21 @@ class _AdminJadwalPageState extends State<AdminJadwalPage> {
       ..showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  /// Saat offline jadwal hanya dapat dilihat; membuat, mengubah, membatalkan,
+  /// dan menghapus jadwal hanya saat online.
+  Future<bool> _pastikanOnline() async {
+    final koneksi = KoneksiService.instance;
+    if (koneksi.status.value == StatusKoneksi.online) return true;
+    await koneksi.cek();
+    if (!mounted) return false;
+    if (koneksi.status.value == StatusKoneksi.online) return true;
+    _snack('Sedang offline. Jadwal hanya dapat dilihat; perubahan jadwal dapat dilakukan saat online.');
+    return false;
+  }
+
   Future<void> _form({JadwalItem? awal}) async {
+    if (!await _pastikanOnline()) return;
+    if (!mounted) return;
     final ok = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -337,6 +374,8 @@ class _AdminJadwalPageState extends State<AdminJadwalPage> {
   }
 
   Future<void> _batalkan(JadwalItem j) async {
+    if (!await _pastikanOnline()) return;
+    if (!mounted) return;
     final alasan = await showDialog<String>(
       context: context,
       builder: (_) => _DialogBatal(tanggal: tglPanjangJadwal(j.tanggal)),
@@ -353,6 +392,8 @@ class _AdminJadwalPageState extends State<AdminJadwalPage> {
   }
 
   Future<void> _hapus(JadwalItem j) async {
+    if (!await _pastikanOnline()) return;
+    if (!mounted) return;
     final ya = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(

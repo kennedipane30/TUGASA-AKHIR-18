@@ -13,9 +13,11 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/config/api_client.dart';
+import '../../../core/lokal/cache_lokal.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../auth/auth_provider.dart';
+import '../../../service/koneksi_service.dart';
 import '../riwayat/pemeriksaan_page.dart' show OrangTuaPemeriksaanPage;
 
 const _hijauHeader = Color(0xFF065F46);
@@ -281,6 +283,37 @@ Widget _judulTebal(String teks) {
 // ---------------------------------------------------------------------------
 // HALAMAN KARTU NOMOR ANTREAN
 // ---------------------------------------------------------------------------
+String _kunciKartu(String jadwalId, String anakId) => '/jadwal/$jadwalId/kartu?anak_id=$anakId';
+
+Future<dynamic> _ambilKartuServer(String jadwalId, String anakId) async {
+  final r = await ApiClient.dio.get(
+    '/jadwal/$jadwalId/kartu',
+    queryParameters: {'anak_id': anakId},
+    options: Options(receiveTimeout: const Duration(seconds: 15)),
+  );
+  dynamic d = r.data;
+  if (d is Map && d.containsKey('data')) d = d['data'];
+  return d;
+}
+
+/// Dipanggil dari beranda orang tua: simpan kartu antrean anak-anak yang sudah
+/// terdaftar pada jadwal terdekat di HP agar dapat dilihat saat offline
+/// walaupun belum pernah dibuka. Diulang paling cepat tiap 10 menit.
+Future<void> simpanKartuAntreanUntukOffline(String jadwalId, List<String> anakIds) async {
+  if (jadwalId.isEmpty || anakIds.isEmpty) return;
+  if (!await CacheLokal.perluJalan('kartu_antrean', const Duration(minutes: 10))) return;
+  try {
+    for (final id in anakIds) {
+      await CacheLokal.simpan(_kunciKartu(jadwalId, id), await _ambilKartuServer(jadwalId, id));
+    }
+    await CacheLokal.tandaiJalan('kartu_antrean');
+  } on DioException {
+    // offline / gagal: dicoba lagi saat beranda dibuka berikutnya
+  }
+}
+
+/// Kartu antrean. Saat offline hanya dapat dilihat (salinan di HP);
+/// check-in dan batalkan hanya dapat dilakukan saat online.
 class KartuAntreanPage extends StatefulWidget {
   final String jadwalId;
   final String anakId;
@@ -323,13 +356,12 @@ class _KartuAntreanPageState extends State<KartuAntreanPage> {
   /// [senyap]: penyegaran otomatis; gangguan jaringan sesaat tidak menampilkan pesan error.
   Future<void> _muat({bool senyap = false}) async {
     try {
-      final r = await ApiClient.dio.get(
-        '/jadwal/${widget.jadwalId}/kartu',
-        queryParameters: {'anak_id': widget.anakId},
-        options: Options(receiveTimeout: const Duration(seconds: 15)),
+      // Dari server (salinannya disimpan di HP per akun), atau salinan
+      // terakhir di HP saat offline.
+      final d = await CacheLokal.ambil(
+        _kunciKartu(widget.jadwalId, widget.anakId),
+        () => _ambilKartuServer(widget.jadwalId, widget.anakId),
       );
-      dynamic d = r.data;
-      if (d is Map && d.containsKey('data')) d = d['data'];
       if (!mounted) return;
       setState(() {
         _kartu = KartuAntreanData.fromApi(Map<String, dynamic>.from(d as Map));
@@ -352,9 +384,22 @@ class _KartuAntreanPageState extends State<KartuAntreanPage> {
       ..showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  /// Check-in & batalkan mengubah data di server: hanya saat online.
+  Future<bool> _pastikanOnline(String aksi) async {
+    final koneksi = KoneksiService.instance;
+    if (koneksi.status.value == StatusKoneksi.online) return true;
+    await koneksi.cek();
+    if (!mounted) return false;
+    if (koneksi.status.value == StatusKoneksi.online) return true;
+    _snack('Sedang offline. Kartu antrean hanya dapat dilihat; $aksi saat online.');
+    return false;
+  }
+
   Future<void> _checkin() async {
     final k = _kartu;
     if (k == null || _sibuk) return;
+    if (!await _pastikanOnline('check-in')) return;
+    if (!mounted) return;
     if (!k.bolehCheckin) {
       final buka = k.checkinBuka;
       _snack(buka == null
@@ -387,6 +432,8 @@ class _KartuAntreanPageState extends State<KartuAntreanPage> {
   Future<void> _batal() async {
     final k = _kartu;
     if (k == null || _sibuk) return;
+    if (!await _pastikanOnline('batalkan pendaftaran')) return;
+    if (!mounted) return;
     if (!k.bolehBatal) {
       _snack('Pendaftaran tidak dapat dibatalkan');
       return;
