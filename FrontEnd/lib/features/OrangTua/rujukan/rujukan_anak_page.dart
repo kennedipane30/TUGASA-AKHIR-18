@@ -4,11 +4,13 @@ import 'package:flutter/services.dart';
 import '../../../core/pages/rekap/rekap_posyandu_page.dart';
 import '../../../core/pages/rujukan/rujukan_detail_view.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../service/koneksi_service.dart';
 import '../../../service/rujukan_service.dart';
 
 // ============================================================================
 // RUJUKAN ANAK - ORANG TUA
 // Daftar surat rujukan anak; detail, unduh, dan bagikan surat (hanya melihat).
+// Dapat dilihat saat offline (salinan di HP); unduh PDF hanya saat online.
 // ============================================================================
 
 class OrangTuaRujukanPage extends StatefulWidget {
@@ -185,9 +187,19 @@ class _DetailRujukanAnakPageState extends State<DetailRujukanAnakPage> {
       ..showSnackBar(SnackBar(content: Text(pesan)));
   }
 
+  bool get _online => KoneksiService.instance.status.value == StatusKoneksi.online;
+
   Future<void> _unduh() async {
     final d = _data;
     if (d == null) return;
+    // Saat offline surat hanya dapat dilihat; unduh PDF hanya saat online.
+    if (!_online) {
+      await KoneksiService.instance.cek();
+      if (!_online) {
+        _snack('Sedang offline. Surat hanya dapat dilihat; unduh PDF saat online.');
+        return;
+      }
+    }
     setState(() => _mengunduh = true);
     try {
       await unduhSuratRujukan(d);
@@ -304,11 +316,17 @@ class _DetailRujukanAnakPageState extends State<DetailRujukanAnakPage> {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: TombolRujukan(
-                          label: 'Unduh PDF',
-                          ikon: Icons.download_rounded,
-                          proses: _mengunduh,
-                          onTap: _unduh,
+                        child: ValueListenableBuilder<StatusKoneksi>(
+                          valueListenable: KoneksiService.instance.status,
+                          builder: (context, status, _) => Opacity(
+                            opacity: status == StatusKoneksi.offline ? 0.5 : 1,
+                            child: TombolRujukan(
+                              label: 'Unduh PDF',
+                              ikon: Icons.download_rounded,
+                              proses: _mengunduh,
+                              onTap: _unduh,
+                            ),
+                          ),
                         ),
                       ),
                     ],

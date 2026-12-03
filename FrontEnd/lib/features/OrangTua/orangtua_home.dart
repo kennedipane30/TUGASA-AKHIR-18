@@ -15,6 +15,7 @@ import 'pendaftaran/pendaftaran_page.dart';
 import 'riwayat/grafik_page.dart';
 import 'riwayat/pemeriksaan_page.dart';
 import 'riwayat/lokal/riwayat_lokal.dart';
+import '../../service/rujukan_service.dart' show RujukanService;
 import 'rujukan/rujukan_anak_page.dart';
 import 'imunisasi/imunisasi_page.dart';
 
@@ -108,6 +109,8 @@ class _OrangTuaHomeState extends State<OrangTuaHome> {
     // Grafik Perkembangan & Riwayat Pemeriksaan disimpan di HP di latar
     // belakang agar dapat dibuka saat offline.
     unawaited(RiwayatOrangTuaLokal.simpanUntukOffline());
+    // Surat rujukan anak juga disimpan di HP agar dapat dilihat saat offline.
+    unawaited(const RujukanService().simpanOrangTuaUntukOffline());
   }
 
   Future<void> _muat() async {

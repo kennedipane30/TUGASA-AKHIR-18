@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../core/config/api_client.dart';
+import '../core/lokal/cache_lokal.dart';
 import '../core/lokal/local_database.dart';
 
 // ============================================================================
@@ -369,9 +370,58 @@ class RujukanService {
 
   // ------------------------------------------------------------------ orang tua
 
+  // Rujukan orang tua: salinannya disimpan di HP per akun, jadi tetap dapat
+  // dilihat saat offline dan tidak hilang walaupun HP dipakai akun lain.
   Future<List<RujukanRingkas>> daftarOrangTua() async =>
-      _l(await _get('/rujukan')).map(RujukanRingkas.fromJson).toList();
+      _l(await _getLokal('/rujukan')).map(RujukanRingkas.fromJson).toList();
 
   Future<RujukanDetail> detailOrangTua(String id) async =>
-      RujukanDetail.fromJson(_m(await _get('/rujukan/$id')));
+      RujukanDetail.fromJson(_m(await _getLokal('/rujukan/$id')));
+
+  /// Ambil dari server lalu simpan salinannya di HP; saat server tidak dapat
+  /// dihubungi, salinan terakhir di HP yang dipakai.
+  Future<dynamic> _getLokal(String path) async {
+    try {
+      return await CacheLokal.ambil(path, () async {
+        final res = await ApiClient.dio
+            .get(path, options: Options(receiveTimeout: const Duration(seconds: 20)));
+        return _data(res.data);
+      });
+    } on DioException catch (e) {
+      throw Exception(_pesanError(e));
+    }
+  }
+
+  static bool _sedangMenyimpan = false;
+
+  /// Dipanggil dari beranda orang tua: simpan daftar dan detail semua surat
+  /// rujukan anak di HP agar dapat dilihat saat offline tanpa perlu dibuka
+  /// lebih dulu. Diulang paling cepat tiap 10 menit.
+  Future<void> simpanOrangTuaUntukOffline() async {
+    const tugas = 'rujukan_orangtua';
+    if (_sedangMenyimpan) return;
+    if (!await CacheLokal.perluJalan(tugas, const Duration(minutes: 10))) return;
+    _sedangMenyimpan = true;
+    try {
+      final opsi = Options(receiveTimeout: const Duration(seconds: 20));
+      final res = await ApiClient.dio.get('/rujukan', options: opsi);
+      final daftar = _data(res.data);
+      await CacheLokal.simpan('/rujukan', daftar);
+      for (final r in _l(daftar)) {
+        final id = (r['id'] ?? '').toString();
+        if (id.isEmpty) continue;
+        try {
+          final d = await ApiClient.dio.get('/rujukan/$id', options: opsi);
+          await CacheLokal.simpan('/rujukan/$id', _data(d.data));
+        } on DioException catch (e) {
+          if (e.response == null) return; // offline: dicoba lagi lain kali
+        }
+      }
+      await CacheLokal.tandaiJalan(tugas);
+    } on DioException {
+      // offline / gagal: dicoba lagi saat beranda dibuka berikutnya
+    } finally {
+      _sedangMenyimpan = false;
+    }
+  }
 }

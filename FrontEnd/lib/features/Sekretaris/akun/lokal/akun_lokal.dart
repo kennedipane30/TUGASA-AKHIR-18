@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../../../core/config/api_client.dart';
-import '../../../../../core/lokal/cache_lokal.dart';
+
+import '../../../../core/config/api_client.dart';
+import '../../../../core/lokal/cache_lokal.dart';
 
 /// Hasil menjalankan satu perubahan akun di server.
 enum _Hasil { berhasil, offline, ditolak }
