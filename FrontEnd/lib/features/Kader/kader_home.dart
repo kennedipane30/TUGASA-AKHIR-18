@@ -15,6 +15,7 @@ import '../../core/pages/anak/semua_anak_page.dart';
 import '../auth/auth_provider.dart';
 import 'pendataan/pendataan_page.dart';
 import 'keluarga/keluarga_page.dart';
+import 'keluarga/keluarga.dart' show KeluargaAkunApi;
 import 'daftarkan_anak/daftarkan_anak_page.dart';
 import 'riwayat/riwayat_page.dart';
 import 'rekap/anak_tidak_hadir_page.dart';
@@ -50,6 +51,8 @@ class _KaderHomeState extends State<KaderHome> {
     unawaited(RekapService().simpanTidakHadirUntukOffline('/kader'));
     // QR check-in juga disimpan agar dapat ditampilkan saat offline.
     unawaited(simpanQrCheckinUntukOffline('kader'));
+    // Daftar & detail keluarga juga disimpan untuk offline.
+    unawaited(KeluargaAkunApi.simpanUntukOffline());
     // Sinkron berjalan otomatis (saat dibuka, setelah simpan, saat koneksi
     // kembali, dan berkala). Beranda dimuat ulang setiap kali sinkron selesai.
     SinkronService.instance.status.addListener(_saatStatusSinkron);
