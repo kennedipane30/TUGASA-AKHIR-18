@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
 import 'data_anak_page.dart';
 import 'data_orang_tua_page.dart';
+import 'lokal/data_diri_lokal.dart';
 
 export 'data_orang_tua_page.dart' show DataAnak, DataKeluarga, KeluargaApi;
 
@@ -23,13 +26,72 @@ class _KartuLengkapiKeluargaState extends State<KartuLengkapiKeluarga> {
   int _jumlahAnak = 0;
   bool _gagal = false;
 
+  /// Perubahan data diri yang masih di HP (belum tersinkron) / ditolak server.
+  int _pending = 0;
+  List<Map<String, dynamic>> _ditolak = [];
+
   @override
   void initState() {
     super.initState();
     _muat();
   }
 
+  Future<void> _muatAntrean() async {
+    final antrean = await AntreanDataDiri.semua();
+    if (!mounted) return;
+    setState(() {
+      _pending = antrean.where((o) => o['status'] == 'pending').length;
+      _ditolak = antrean.where((o) => o['status'] == 'ditolak').toList();
+    });
+  }
+
+  Future<void> _buang(String kunci) async {
+    await AntreanDataDiri.buang(kunci);
+    await _muatAntrean();
+  }
+
+  /// Keterangan perubahan yang belum berlaku (menunggu sinkron / ditolak).
+  Widget _kartuAntrean() {
+    return KartuKeluarga(
+      color: _ditolak.isNotEmpty ? AppColors.merahMuda : AppColors.kuningMuda,
+      title: 'Perubahan Belum Berlaku',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_pending > 0)
+            Text(
+              '$_pending perubahan tersimpan di HP dan akan berlaku setelah tersinkron saat online.',
+              style: const TextStyle(fontSize: 15, height: 1.4, color: kTeksGelap),
+            ),
+          for (final o in _ditolak)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.error_outline, size: 20, color: AppColors.merah),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${o['label'] ?? 'Perubahan'} ditolak: ${o['pesan'] ?? '-'}',
+                      style: const TextStyle(fontSize: 15, height: 1.4, color: kTeksGelap),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => _buang(o['kunci'].toString()),
+                    child: tautanKeluarga('Buang'),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _muat() async {
+    unawaited(AntreanDataDiri.kirim().then((_) => _muatAntrean()));
+    await _muatAntrean();
     try {
       final data = await KeluargaApi.ambil();
       final m = KeluargaApi.keModel(data);
@@ -160,6 +222,7 @@ class _KartuLengkapiKeluargaState extends State<KartuLengkapiKeluarga> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (_pending > 0 || _ditolak.isNotEmpty) _kartuAntrean(),
         if (!_lengkap) _belumLengkap(selesai),
         KartuKeluarga(
           title: 'Kelola Data Keluarga',

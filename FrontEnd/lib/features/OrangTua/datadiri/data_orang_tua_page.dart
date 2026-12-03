@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/config/api_client.dart';
+import '../../../core/lokal/cache_lokal.dart';
+import 'lokal/data_diri_lokal.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/no_hp.dart';
 import '../../auth/auth_provider.dart';
@@ -337,9 +339,14 @@ Map<String, dynamic>? _peta(dynamic v) =>
 
 class KeluargaApi {
   /// GET /keluarga -> { data: { keluarga, ibu, ayah, anak, status } }
+  /// Salinannya disimpan di HP per akun; saat offline salinan terakhir dipakai.
+  /// Perubahan yang belum tersinkron tidak ikut ditampilkan (belum berlaku).
   static Future<Map<String, dynamic>> ambil() async {
-    final r = await ApiClient.dio.get('/keluarga', options: opsiApi);
-    return Map<String, dynamic>.from(r.data['data'] as Map);
+    final d = await CacheLokal.ambil('/keluarga', () async {
+      final r = await ApiClient.dio.get('/keluarga', options: opsiApi);
+      return Map<String, dynamic>.from(r.data['data'] as Map);
+    });
+    return Map<String, dynamic>.from(d as Map);
   }
 
   static DataKeluarga keModel(Map<String, dynamic> data,
@@ -371,6 +378,7 @@ class KeluargaApi {
 }
 
 String pesanError(Object e) {
+  if (e is PerubahanDitolak) return e.pesan;
   if (e is DioException) {
     final d = e.response?.data;
     if (d is Map && d['error'] != null) return d['error'].toString();
@@ -937,9 +945,13 @@ class _LengkapiKeluargaPageState extends State<LengkapiKeluargaPage> {
     setState(() => _menyimpan = true);
 
     try {
-      await ApiClient.dio.put('/keluarga', data: _bodyProfil(), options: opsiApi);
+      // Disimpan di HP dulu; berlaku setelah tersinkron ke server.
+      final terkirim = await AntreanDataDiri.jalankan('PUT', '/keluarga',
+          data: _bodyProfil(), label: 'Data orang tua');
       if (!mounted) return;
-      _snack('Data keluarga berhasil disimpan');
+      _snack(terkirim
+          ? 'Data keluarga berhasil disimpan'
+          : 'Data keluarga tersimpan di HP. Berlaku setelah tersinkron saat online.');
       Navigator.pop(context, true);
     } catch (e) {
       _snack(pesanError(e));

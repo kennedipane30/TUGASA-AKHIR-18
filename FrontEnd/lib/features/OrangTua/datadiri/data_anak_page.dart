@@ -3,7 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/config/api_client.dart';
+import 'lokal/data_diri_lokal.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../service/imunisasi_service.dart';
 import 'arsip_anak_page.dart';
@@ -195,14 +195,13 @@ class _DataAnakPageState extends State<DataAnakPage> {
 
     if (ya != true) return;
     try {
+      var terkirim = true;
       if (anak.id != null) {
-        await ApiClient.dio.delete(
-          '/keluarga/anak/${anak.id}',
-          options: opsiApi,
-        );
+        terkirim = await AntreanDataDiri.jalankan('DELETE', '/keluarga/anak/${anak.id}',
+            label: 'Hapus data ${anak.nama}');
       }
       if (!mounted) return;
-      snackDi(context, 'Data anak dihapus');
+      snackDi(context, terkirim ? 'Data anak dihapus' : _diHp('Hapus data ${anak.nama}'));
       _muat();
     } catch (error) {
       if (mounted) snackDi(context, pesanError(error));
@@ -216,17 +215,18 @@ class _DataAnakPageState extends State<DataAnakPage> {
     if (isian == null || !mounted) return;
     if (!await konfirmasiArsip(context, anak.nama, isian) || !mounted) return;
     try {
-      await ApiClient.dio.put(
+      final terkirim = await AntreanDataDiri.jalankan(
+        'PUT',
         '/keluarga/anak/${anak.id}/arsip',
         data: {
           'alasan': isian.alasan,
           'tanggal': isian.tanggalApi,
           'keterangan': isian.keterangan.trim(),
         },
-        options: opsiApi,
+        label: 'Arsipkan ${anak.nama}',
       );
       if (!mounted) return;
-      snackDi(context, 'Data ${anak.nama} diarsipkan');
+      snackDi(context, terkirim ? 'Data ${anak.nama} diarsipkan' : _diHp('Arsip ${anak.nama}'));
       _muat();
     } catch (error) {
       if (mounted) snackDi(context, pesanError(error));
@@ -238,12 +238,13 @@ class _DataAnakPageState extends State<DataAnakPage> {
     if (anak.id == null) return;
     if (!await konfirmasiAktifkan(context, anak.nama) || !mounted) return;
     try {
-      await ApiClient.dio.put(
+      final terkirim = await AntreanDataDiri.jalankan(
+        'PUT',
         '/keluarga/anak/${anak.id}/aktifkan',
-        options: opsiApi,
+        label: 'Aktifkan ${anak.nama}',
       );
       if (!mounted) return;
-      snackDi(context, 'Data ${anak.nama} aktif kembali');
+      snackDi(context, terkirim ? 'Data ${anak.nama} aktif kembali' : _diHp('Aktifkan ${anak.nama}'));
       _muat();
     } catch (error) {
       if (mounted) snackDi(context, pesanError(error));
@@ -540,20 +541,26 @@ class _FormAnakState extends State<_FormAnak> {
     };
 
     try {
+      // Disimpan di HP dulu; berlaku setelah tersinkron ke server.
       final id = widget.awal?.id;
-      final response = id == null
-          ? await ApiClient.dio.post(
-              '/keluarga/anak',
-              data: body,
-              options: opsiApi,
-            )
-          : await ApiClient.dio.put(
-              '/keluarga/anak/$id',
-              data: body,
-              options: opsiApi,
-            );
-      final hasil = DataAnak.fromApi(
-        Map<String, dynamic>.from(response.data['data'] as Map),
+      final terkirim = id == null
+          ? await AntreanDataDiri.jalankan('POST', '/keluarga/anak',
+              data: body, label: 'Tambah anak ${_nama.text.trim()}')
+          : await AntreanDataDiri.jalankan('PUT', '/keluarga/anak/$id',
+              data: body, label: 'Ubah data ${_nama.text.trim()}');
+      if (!mounted) return;
+      if (!terkirim) {
+        // Belum tersinkron: perubahan belum berlaku, daftar tetap data server.
+        snackDi(context, _diHp(id == null ? 'Data anak baru' : 'Perubahan data anak'));
+        Navigator.pop(context);
+        return;
+      }
+      // Data terbaru dari server (salinan HP ikut diperbarui).
+      final model = KeluargaApi.keModel(await KeluargaApi.ambil());
+      final nama = _nama.text.trim();
+      final hasil = model.anak.firstWhere(
+        (a) => id != null ? a.id.toString() == id.toString() : a.nama == nama,
+        orElse: () => model.anak.isNotEmpty ? model.anak.last : DataAnak.fromApi({'nama': nama}),
       );
       if (mounted) Navigator.pop(context, hasil);
     } catch (error) {
@@ -762,3 +769,6 @@ class _FormAnakState extends State<_FormAnak> {
         ),
       );
 }
+
+/// Pesan bila perubahan baru tersimpan di HP (menunggu sinkron).
+String _diHp(String apa) => '$apa tersimpan di HP. Berlaku setelah tersinkron saat online.';
