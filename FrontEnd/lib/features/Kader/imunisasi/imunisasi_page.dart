@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/posyandu.dart';
+import '../../../service/anak_service.dart' show AnakService;
 import '../../../service/imunisasi_service.dart';
 import '../../auth/auth_provider.dart';
 import 'imunisasi_anak_lihat_page.dart';
@@ -79,8 +80,9 @@ const _tautanDetail = Text(
   ),
 );
 
-/// Kader: cari anak (hanya posyandu kader sendiri)
+/// Kader: semua anak di posyandu kader ditampilkan (bisa dicari / disaring),
 /// lalu lihat jadwal imunisasi, riwayat imunisasi, dan suplemennya.
+/// Daftar anak memakai salinan Semua Anak di HP, jadi tetap tampil saat offline.
 class KaderImunisasiPage extends StatefulWidget {
   const KaderImunisasiPage({super.key});
 
@@ -97,10 +99,99 @@ class _KaderImunisasiPageState extends State<KaderImunisasiPage> {
   bool _sudahCari = false;
   String? _error;
 
+  // Semua anak di posyandu kader (ditampilkan sebelum / tanpa pencarian).
+  List<AnakRingkas> _semua = [];
+  bool _memuatSemua = true;
+  String? _errorSemua;
+
+  @override
+  void initState() {
+    super.initState();
+    _muatSemua();
+  }
+
   @override
   void dispose() {
     _cari.dispose();
     super.dispose();
+  }
+
+  /// Semua anak posyandu: dari server, atau salinan di HP saat offline.
+  Future<void> _muatSemua() async {
+    try {
+      final d = await const AnakService('/kader').daftar();
+      if (!mounted) return;
+      setState(() {
+        _semua = [
+          for (final a in d.anak)
+            AnakRingkas(
+              id: a.anakId,
+              nama: a.nama,
+              tanggalLahir: a.tanggalLahir == null
+                  ? ''
+                  : a.tanggalLahir!.toIso8601String().substring(0, 10),
+            ),
+        ]..sort((x, y) => x.nama.toLowerCase().compareTo(y.nama.toLowerCase()));
+        _errorSemua = null;
+        _memuatSemua = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorSemua = e.toString().replaceFirst('Exception: ', '');
+        _memuatSemua = false;
+      });
+    }
+  }
+
+  /// Saring daftar semua anak berdasarkan nama yang sedang diketik.
+  List<AnakRingkas> get _tersaring {
+    final kata = _cari.text.trim().toLowerCase();
+    if (kata.isEmpty) return _semua;
+    return _semua.where((a) => a.nama.toLowerCase().contains(kata)).toList();
+  }
+
+  /// Mengetik: kembali ke daftar semua anak yang disaring (hasil cari lama dilepas).
+  void _saatKetik(String _) {
+    setState(() {
+      _sudahCari = false;
+      _error = null;
+    });
+  }
+
+  Widget _daftar(List<AnakRingkas> list) {
+    return RefreshIndicator(
+      onRefresh: _muatSemua,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        children: [
+          for (final a in list) _kartuAnak(a),
+        ],
+      ),
+    );
+  }
+
+  /// Isi halaman: hasil cari (setelah tombol cari ditekan), atau semua anak.
+  Widget _isi() {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) return _pesan(_error!);
+    if (_sudahCari) {
+      return _hasil.isEmpty
+          ? _pesan('Anak tidak ditemukan di posyandu Anda.')
+          : _daftar(_hasil);
+    }
+    if (_memuatSemua) return const Center(child: CircularProgressIndicator());
+    if (_errorSemua != null && _semua.isEmpty) {
+      return _pesan('$_errorSemua\n\nKetik nama atau NIK anak untuk mencari di posyandu Anda.');
+    }
+    final list = _tersaring;
+    if (list.isEmpty) {
+      return _pesan(_cari.text.trim().isEmpty
+          ? 'Belum ada anak di posyandu Anda.'
+          : 'Nama tidak ditemukan. Tekan tombol cari untuk mencari nama atau NIK.');
+    }
+    return _daftar(list);
   }
 
   Future<void> _muat() async {
@@ -202,6 +293,7 @@ class _KaderImunisasiPageState extends State<KaderImunisasiPage> {
         controller: _cari,
         style: const TextStyle(fontSize: 16.5),
         textInputAction: TextInputAction.search,
+        onChanged: _saatKetik,
         onSubmitted: (_) => _muat(),
         decoration: InputDecoration(
           hintText: 'Cari nama anak atau NIK anak',
@@ -327,22 +419,7 @@ class _KaderImunisasiPageState extends State<KaderImunisasiPage> {
                 ),
               ),
             ),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _error != null
-                      ? _pesan(_error!)
-                      : !_sudahCari
-                          ? _pesan('Ketik nama atau NIK anak untuk mencari di posyandu Anda.')
-                          : _hasil.isEmpty
-                              ? _pesan('Anak tidak ditemukan di posyandu Anda.')
-                              : ListView(
-                                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                                  children: [
-                                    for (final a in _hasil) _kartuAnak(a),
-                                  ],
-                                ),
-            ),
+            Expanded(child: _isi()),
           ],
         ),
       ),

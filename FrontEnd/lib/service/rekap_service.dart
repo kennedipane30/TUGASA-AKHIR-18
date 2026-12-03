@@ -381,6 +381,31 @@ class RekapService {
 
   static final _sedangMenyimpan = <String>{};
 
+  /// Dipanggil dari beranda kader: simpan daftar Anak Tidak Hadir bulan ini dan
+  /// 2 bulan sebelumnya di HP agar dapat dibuka saat offline walaupun belum
+  /// pernah dibuka. Diulang paling cepat tiap 10 menit.
+  Future<void> simpanTidakHadirUntukOffline(String prefix) async {
+    final tugas = 'tidak_hadir$prefix';
+    if (_sedangMenyimpan.contains(tugas)) return;
+    if (!await CacheLokal.perluJalan(tugas, const Duration(minutes: 10))) return;
+    _sedangMenyimpan.add(tugas);
+    try {
+      final kini = DateTime.now();
+      for (var i = 0; i < 3; i++) {
+        final path = '$prefix/rekap/tidak-hadir';
+        final q = <String, dynamic>{'bulan': bulanApi(DateTime(kini.year, kini.month - i))};
+        try {
+          await CacheLokal.simpan(_kunci(path, q), await _server(path, q));
+        } on DioException catch (e) {
+          if (e.response == null) return; // offline: dicoba lagi lain kali
+        }
+      }
+      await CacheLokal.tandaiJalan(tugas);
+    } finally {
+      _sedangMenyimpan.remove(tugas);
+    }
+  }
+
   /// Dipanggil dari beranda bidan / sekretaris: simpan Rekap Posyandu di HP agar
   /// dapat dibuka saat offline walaupun belum pernah dibuka. Yang disimpan:
   /// rekap gizi, SKDN, dan anak tidak hadir untuk bulan ini dan 2 bulan
