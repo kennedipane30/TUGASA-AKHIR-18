@@ -765,7 +765,22 @@ class _ImunisasiLihatBodyState extends State<ImunisasiLihatBody> {
     );
   }
 
+  /// Kelola imunisasi (hapus, tindak lanjut KIPI, catat dari luar) langsung
+  /// mengubah data di server, jadi hanya dapat dilakukan saat online. Saat
+  /// offline imunisasi tetap dapat dilihat dari salinan di HP.
+  Future<bool> _pastikanOnline(String aksi) async {
+    final koneksi = KoneksiService.instance;
+    if (koneksi.status.value == StatusKoneksi.online) return true;
+    await koneksi.cek();
+    if (!mounted) return false;
+    if (koneksi.status.value == StatusKoneksi.online) return true;
+    _snack('Sedang offline. $aksi hanya dapat dilakukan saat online.');
+    return false;
+  }
+
   Future<void> _hapusMandiri(ImunisasiMandiri v) async {
+    if (!await _pastikanOnline('Hapus imunisasi mandiri')) return;
+    if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -896,6 +911,8 @@ class _ImunisasiLihatBodyState extends State<ImunisasiLihatBody> {
   }
 
   Future<void> _hapus(RiwayatImunisasi r) async {
+    if (!await _pastikanOnline('Hapus catatan imunisasi')) return;
+    if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1016,6 +1033,8 @@ class _ImunisasiLihatBodyState extends State<ImunisasiLihatBody> {
   }
 
   Future<void> _tindakLanjut(RiwayatImunisasi r) async {
+    if (!await _pastikanOnline('Tindak lanjut reaksi imunisasi')) return;
+    if (!mounted) return;
     var reaksi = r.reaksiKipi;
     final tindak = await _isian(
       judul: 'Reaksi Setelah Imunisasi',
@@ -1061,6 +1080,8 @@ class _ImunisasiLihatBodyState extends State<ImunisasiLihatBody> {
   // ============================================================ imunisasi dari luar
 
   Future<void> _formLuar(KartuImunisasi k) async {
+    if (!await _pastikanOnline('Mencatat imunisasi dari luar')) return;
+    if (!mounted) return;
     final opsi = k.jadwal
         .where((e) => !e.sudah && !e.opsional && e.status != StatusImunisasi.terlewat && e.status != StatusImunisasi.menunggu)
         .toList();
