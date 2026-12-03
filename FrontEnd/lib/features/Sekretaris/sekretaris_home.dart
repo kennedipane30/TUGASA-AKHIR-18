@@ -13,6 +13,7 @@ import '../../core/pages/checkin/qr_checkin_page.dart';
 import '../auth/auth_provider.dart';
 import 'akun/kelola_akun_page.dart';
 import '../../service/imunisasi_service.dart' show ImunisasiService;
+import '../../service/laporan_bulanan_service.dart' show LaporanBulananService;
 import '../../service/anak_service.dart' show AnakService;
 import '../../core/pages/anak/semua_anak_page.dart';
 import '../../core/pages/rekap/rekap_posyandu_page.dart';
@@ -48,6 +49,8 @@ class _AdminHomeState extends State<AdminHome> {
     unawaited(simpanRiwayatSekretarisUntukOffline());
     // Semua Anak + detail setiap anak juga disimpan untuk offline.
     unawaited(const AnakService('/sekretaris').simpanUntukOffline());
+    // Laporan bulanan (bulan ini & 2 bulan sebelumnya) juga disimpan untuk offline.
+    unawaited(const LaporanBulananService('/sekretaris').simpanUntukOffline());
     // Statistik & jadwal imunisasi juga disimpan untuk offline.
     unawaited(ImunisasiService().simpanUntukOffline());
   }

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../core/config/api_client.dart';
+import '../core/lokal/cache_lokal.dart';
 import 'rekap_service.dart' show bulanApi;
 
 // ============================================================================
@@ -160,18 +161,54 @@ class LaporanBulananService {
     }
   }
 
+  /// Kunci salinan di HP untuk laporan satu bulan.
+  String _kunci(DateTime bulan) => '$prefix/laporan-bulanan?bulan=${bulanApi(bulan)}';
+
+  Future<dynamic> _server(DateTime bulan) async {
+    final res = await ApiClient.dio.get(
+      '$prefix/laporan-bulanan',
+      queryParameters: {'bulan': bulanApi(bulan)},
+      options: Options(receiveTimeout: const Duration(seconds: 30)),
+    );
+    final root = res.data;
+    return (root is Map && root.containsKey('data')) ? root['data'] : root;
+  }
+
+  /// Laporan satu bulan: dari server (salinannya disimpan di HP per akun), atau
+  /// salinan terakhir di HP saat offline. Salinan tidak hilang walau HP dipakai
+  /// akun lain.
   Future<LaporanBulanan> ambil(DateTime bulan) async {
     try {
-      final res = await ApiClient.dio.get(
-        '$prefix/laporan-bulanan',
-        queryParameters: {'bulan': bulanApi(bulan)},
-        options: Options(receiveTimeout: const Duration(seconds: 30)),
-      );
-      final root = res.data;
-      final data = (root is Map && root.containsKey('data')) ? root['data'] : root;
+      final data = await CacheLokal.ambil(_kunci(bulan), () => _server(bulan));
       return LaporanBulanan.fromJson(_m(data));
     } on DioException catch (e) {
       throw Exception(_pesanError(e));
+    }
+  }
+
+  static final _sedangMenyimpan = <String>{};
+
+  /// Dipanggil dari beranda: simpan laporan bulan ini dan 2 bulan sebelumnya
+  /// di HP agar dapat dibuka saat offline walaupun halaman laporan belum pernah
+  /// dibuka. Diulang paling cepat tiap 10 menit supaya data baru ikut tersimpan.
+  Future<void> simpanUntukOffline() async {
+    final tugas = 'laporan_bulanan$prefix';
+    if (_sedangMenyimpan.contains(tugas)) return;
+    if (!await CacheLokal.perluJalan(tugas, const Duration(minutes: 10))) return;
+    _sedangMenyimpan.add(tugas);
+    try {
+      final kini = DateTime.now();
+      for (var i = 0; i < 3; i++) {
+        final bulan = DateTime(kini.year, kini.month - i);
+        try {
+          await CacheLokal.simpan(_kunci(bulan), await _server(bulan));
+        } on DioException catch (e) {
+          if (e.response == null) return; // offline: dicoba lagi lain kali
+        }
+      }
+      await CacheLokal.tandaiJalan(tugas);
+    } finally {
+      _sedangMenyimpan.remove(tugas);
     }
   }
 }

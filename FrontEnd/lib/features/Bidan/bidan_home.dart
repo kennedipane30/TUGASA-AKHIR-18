@@ -8,6 +8,7 @@ import '../../core/utils/posyandu.dart';
 import '../../core/pages/anak/semua_anak_page.dart';
 import '../../core/pages/rekap/rekap_posyandu_page.dart';
 import 'laporan_bulanan/laporan_bulanan_page.dart';
+import '../../service/laporan_bulanan_service.dart' show LaporanBulananService;
 import '../../service/anak_service.dart';
 import '../auth/auth_provider.dart';
 import 'anak/anak_berisiko_page.dart';
@@ -39,6 +40,8 @@ class _BidanHomeState extends State<BidanHome> {
     unawaited(simpanRiwayatBidanUntukOffline());
     // Semua Anak + detail setiap anak juga disimpan untuk offline.
     unawaited(const AnakService('/bidan').simpanUntukOffline());
+    // Laporan bulanan (bulan ini & 2 bulan sebelumnya) juga disimpan untuk offline.
+    unawaited(const LaporanBulananService('/bidan').simpanUntukOffline());
   }
 
   void _bukaRekap() {
