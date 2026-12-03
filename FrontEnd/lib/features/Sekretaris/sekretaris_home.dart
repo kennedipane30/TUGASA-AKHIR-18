@@ -54,6 +54,8 @@ class _AdminHomeState extends State<AdminHome> {
     unawaited(const LaporanBulananService('/sekretaris').simpanUntukOffline());
     // Rekap Posyandu (gizi, SKDN, tidak hadir, suplemen) juga disimpan untuk offline.
     unawaited(RekapService().simpanUntukOffline('/sekretaris'));
+    // QR check-in juga disimpan agar dapat ditampilkan saat offline.
+    unawaited(simpanQrCheckinUntukOffline('sekretaris'));
     // Statistik & jadwal imunisasi juga disimpan untuk offline.
     unawaited(ImunisasiService().simpanUntukOffline());
   }
@@ -326,13 +328,6 @@ class _AdminHomeState extends State<AdminHome> {
           warna: AppColors.hijau,
           judul: 'Imunisasi\nAnak',
           onTap: _bukaImunisasi,
-        ),
-        ItemLayananHome(
-          aset: 'pengumuman.png',
-          cadangan: Icons.campaign_outlined,
-          warna: AppColors.hijau,
-          judul: 'Pengumuman',
-          onTap: () => soon(context, 'Pengumuman'),
         ),
         ItemLayananHome(
           aset: 'semua_anak.png',

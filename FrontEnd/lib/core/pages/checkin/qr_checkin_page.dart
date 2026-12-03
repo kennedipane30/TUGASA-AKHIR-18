@@ -7,6 +7,8 @@ import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../config/api_client.dart';
+import '../../lokal/cache_lokal.dart';
+import '../../../service/koneksi_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/posyandu.dart';
 
@@ -101,8 +103,37 @@ Widget _judulTebal(String teks) {
   );
 }
 
+String _pathQr(String role) => role == 'sekretaris' ? '/sekretaris/qr' : '/kader/qr';
+
+Future<dynamic> _ambilQrServer(String path) async {
+  final r = await ApiClient.dio.get(
+    path,
+    options: Options(
+      receiveTimeout: const Duration(seconds: 15),
+    ),
+  );
+  dynamic d = r.data;
+  if (d is Map && d.containsKey('data')) d = d['data'];
+  return d;
+}
+
+/// Dipanggil dari beranda kader / sekretaris: simpan QR check-in di HP agar
+/// dapat ditampilkan saat offline walaupun halamannya belum pernah dibuka.
+/// Diulang paling cepat tiap 10 menit.
+Future<void> simpanQrCheckinUntukOffline(String role) async {
+  final path = _pathQr(role);
+  if (!await CacheLokal.perluJalan('qr$path', const Duration(minutes: 10))) return;
+  try {
+    await CacheLokal.simpan(path, await _ambilQrServer(path));
+    await CacheLokal.tandaiJalan('qr$path');
+  } on DioException {
+    // offline / gagal: dicoba lagi saat beranda dibuka berikutnya
+  }
+}
+
 /// Halaman QR check-in tetap (satu per posyandu).
 /// [role] = 'sekretaris' atau 'kader'.
+/// Saat offline QR tetap ditampilkan (salinan di HP); unduh PDF hanya saat online.
 class QrCheckinPage extends StatefulWidget {
   final String role;
 
@@ -131,18 +162,11 @@ class _QrCheckinPageState extends State<QrCheckinPage> {
     });
 
     try {
-      final path =
-          widget.role == 'sekretaris' ? '/sekretaris/qr' : '/kader/qr';
+      final path = _pathQr(widget.role);
 
-      final r = await ApiClient.dio.get(
-        path,
-        options: Options(
-          receiveTimeout: const Duration(seconds: 15),
-        ),
-      );
-
-      dynamic d = r.data;
-      if (d is Map && d.containsKey('data')) d = d['data'];
+      // Dari server (salinannya disimpan di HP per akun), atau salinan di HP
+      // saat offline.
+      final d = await CacheLokal.ambil(path, () => _ambilQrServer(path));
 
       if (!mounted) return;
 
@@ -210,6 +234,20 @@ class _QrCheckinPageState extends State<QrCheckinPage> {
   /// Unduh: membuka layar cetak HP, lalu pilih "Simpan sebagai PDF".
   Future<void> _unduhPdf() async {
     if (_kode == null || _mengunduh) return;
+    // Saat offline QR hanya dapat ditampilkan; unduh PDF hanya saat online.
+    final koneksi = KoneksiService.instance;
+    if (koneksi.status.value != StatusKoneksi.online) {
+      await koneksi.cek();
+      if (!mounted) return;
+      if (koneksi.status.value != StatusKoneksi.online) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(
+            content: Text('Sedang offline. QR hanya dapat ditampilkan; unduh PDF saat online.'),
+          ));
+        return;
+      }
+    }
     setState(() => _mengunduh = true);
     try {
       final bytes = await _buatPdf();
@@ -364,7 +402,13 @@ class _QrCheckinPageState extends State<QrCheckinPage> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      SizedBox(
+                      ValueListenableBuilder<StatusKoneksi>(
+                        valueListenable: KoneksiService.instance.status,
+                        builder: (context, status, tombol) => Opacity(
+                          opacity: status == StatusKoneksi.offline ? 0.5 : 1,
+                          child: tombol,
+                        ),
+                        child: SizedBox(
                         width: double.infinity,
                         height: 50,
                         child: FilledButton.icon(
@@ -396,6 +440,7 @@ class _QrCheckinPageState extends State<QrCheckinPage> {
                             ),
                           ),
                         ),
+                      ),
                       ),
                     ],
                   ),

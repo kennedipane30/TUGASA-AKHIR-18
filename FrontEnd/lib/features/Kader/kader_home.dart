@@ -48,6 +48,8 @@ class _KaderHomeState extends State<KaderHome> {
     unawaited(const AnakService('/kader').simpanUntukOffline());
     // Anak Tidak Hadir juga disimpan untuk offline.
     unawaited(RekapService().simpanTidakHadirUntukOffline('/kader'));
+    // QR check-in juga disimpan agar dapat ditampilkan saat offline.
+    unawaited(simpanQrCheckinUntukOffline('kader'));
     // Sinkron berjalan otomatis (saat dibuka, setelah simpan, saat koneksi
     // kembali, dan berkala). Beranda dimuat ulang setiap kali sinkron selesai.
     SinkronService.instance.status.addListener(_saatStatusSinkron);
