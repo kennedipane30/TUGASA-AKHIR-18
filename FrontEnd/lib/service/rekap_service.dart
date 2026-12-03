@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 
 import '../core/config/api_client.dart';
+import '../core/lokal/cache_lokal.dart';
+import 'skdn_service.dart' show SkdnService;
 
 // ============================================================================
 // MODEL REKAP POSYANDU
@@ -352,16 +354,72 @@ class RekapService {
   Map<String, dynamic> _data(dynamic root) =>
       _m((root is Map && root.containsKey('data')) ? root['data'] : root);
 
+  /// Kunci salinan di HP: path + parameter (urut), mis. /bidan/rekap/gizi?bulan=2026-12.
+  static String _kunci(String path, Map<String, dynamic> q) {
+    final kunci = q.keys.toList()..sort();
+    return kunci.isEmpty ? path : '$path?${kunci.map((k) => '$k=${q[k]}').join('&')}';
+  }
+
+  Future<Map<String, dynamic>> _server(String path, Map<String, dynamic> q) async {
+    final res = await ApiClient.dio.get(
+      path,
+      queryParameters: q,
+      options: Options(receiveTimeout: const Duration(seconds: 20)),
+    );
+    return _data(res.data);
+  }
+
+  /// Dari server (salinannya disimpan di HP per akun), atau salinan terakhir di
+  /// HP saat offline. Salinan tidak hilang walau HP dipakai akun lain.
   Future<Map<String, dynamic>> _get(String path, Map<String, dynamic> q) async {
     try {
-      final res = await ApiClient.dio.get(
-        path,
-        queryParameters: q,
-        options: Options(receiveTimeout: const Duration(seconds: 20)),
-      );
-      return _data(res.data);
+      return _m(await CacheLokal.ambil(_kunci(path, q), () => _server(path, q)));
     } on DioException catch (e) {
       throw Exception(_pesanError(e));
+    }
+  }
+
+  static final _sedangMenyimpan = <String>{};
+
+  /// Dipanggil dari beranda bidan / sekretaris: simpan Rekap Posyandu di HP agar
+  /// dapat dibuka saat offline walaupun belum pernah dibuka. Yang disimpan:
+  /// rekap gizi, SKDN, dan anak tidak hadir untuk bulan ini dan 2 bulan
+  /// sebelumnya, serta rekap Vitamin A & obat cacing tahun ini. Diulang paling
+  /// cepat tiap 10 menit supaya data baru ikut tersimpan.
+  Future<void> simpanUntukOffline(String prefix) async {
+    final tugas = 'rekap$prefix';
+    if (_sedangMenyimpan.contains(tugas)) return;
+    if (!await CacheLokal.perluJalan(tugas, const Duration(minutes: 10))) return;
+    _sedangMenyimpan.add(tugas);
+    try {
+      final kini = DateTime.now();
+      final bulan = [for (var i = 0; i < 3; i++) DateTime(kini.year, kini.month - i)];
+      final daftar = <(String, Map<String, dynamic>)>[
+        for (final b in bulan) ...[
+          ('$prefix/rekap/gizi', {'bulan': bulanApi(b)}),
+          ('$prefix/rekap/tidak-hadir', {'bulan': bulanApi(b)}),
+        ],
+        ('$prefix/rekap/suplemen', {'tahun': kini.year, 'periode': 1}),
+        if (kini.month >= 7) ('$prefix/rekap/suplemen', {'tahun': kini.year, 'periode': 2}),
+      ];
+      for (final (path, q) in daftar) {
+        try {
+          await CacheLokal.simpan(_kunci(path, q), await _server(path, q));
+        } on DioException catch (e) {
+          if (e.response == null) return; // offline: dicoba lagi lain kali
+        }
+      }
+      final skdn = SkdnService(prefix);
+      for (final b in bulan) {
+        try {
+          await skdn.hitung(b);
+        } on Exception {
+          // gagal: dicoba lagi pada penyimpanan berikutnya
+        }
+      }
+      await CacheLokal.tandaiJalan(tugas);
+    } finally {
+      _sedangMenyimpan.remove(tugas);
     }
   }
 

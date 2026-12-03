@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../core/config/api_client.dart';
+import '../core/lokal/cache_lokal.dart';
 
 // ============================================================================
 // MODEL RINGKASAN PENIMBANGAN (SKDN)
@@ -195,16 +196,20 @@ class SkdnService {
 
   static String formatBulan(DateTime b) => '${b.year.toString().padLeft(4, '0')}-${b.month.toString().padLeft(2, '0')}';
 
-  /// Ringkasan penimbangan untuk [bulan] (default bulan berjalan).
+  /// Ringkasan penimbangan untuk [bulan] (default bulan berjalan). Salinannya
+  /// disimpan di HP per akun, jadi tetap dapat dibuka saat offline.
   Future<SkdnData> hitung([DateTime? bulan]) async {
+    final kunci = bulan == null ? '$prefix/skdn' : '$prefix/skdn?bulan=${formatBulan(bulan)}';
     try {
-      final res = await ApiClient.dio.get(
-        '$prefix/skdn',
-        queryParameters: {if (bulan != null) 'bulan': formatBulan(bulan)},
-        options: Options(receiveTimeout: const Duration(seconds: 20)),
-      );
-      final root = res.data;
-      final data = (root is Map && root.containsKey('data')) ? root['data'] : root;
+      final data = await CacheLokal.ambil(kunci, () async {
+        final res = await ApiClient.dio.get(
+          '$prefix/skdn',
+          queryParameters: {if (bulan != null) 'bulan': formatBulan(bulan)},
+          options: Options(receiveTimeout: const Duration(seconds: 20)),
+        );
+        final root = res.data;
+        return (root is Map && root.containsKey('data')) ? root['data'] : root;
+      });
       return SkdnData.fromJson(_m(data));
     } on DioException catch (e) {
       throw Exception(_pesanError(e));

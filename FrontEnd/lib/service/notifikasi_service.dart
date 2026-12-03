@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../core/config/api_client.dart';
+import '../core/lokal/cache_lokal.dart';
 import '../core/pages/notifikasi/notifikasi_page.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -180,10 +181,15 @@ class NotifikasiService {
     _masuk = true;
 
     await perbaruiJumlah();
+    unawaited(simpanUntukOffline());
     _timer?.cancel();
     _timer = Timer.periodic(
       const Duration(minutes: 1),
-      (_) => perbaruiJumlah(),
+      (_) {
+        unawaited(perbaruiJumlah());
+        // Daftar notifikasi disimpan di HP paling cepat tiap 10 menit.
+        unawaited(simpanUntukOffline());
+      },
     );
 
     if (_firebaseSiap) {
@@ -333,11 +339,17 @@ class NotifikasiService {
   // -------------------------------------------------------------------------
   // API
   // -------------------------------------------------------------------------
-  Future<(List<NotifikasiItem>, int)> ambil({
-    int limit = 20,
-    int offset = 0,
-    bool hanyaBelumDibaca = false,
-  }) async {
+  // ---------------------------------------------------------------- salinan HP
+  //
+  // Halaman pertama daftar notifikasi (semua & belum dibaca) dan jumlah belum
+  // dibaca disimpan di HP per akun, jadi notifikasi tetap dapat dilihat saat
+  // offline dan tidak hilang walaupun HP dipakai akun lain.
+
+  static const _kunciJumlah = '/notifikasi/jumlah-belum-dibaca';
+  static String _kunciDaftar(bool hanyaBelumDibaca) =>
+      '/notifikasi?belum_dibaca=$hanyaBelumDibaca';
+
+  Future<dynamic> _serverDaftar(int limit, int offset, bool hanyaBelumDibaca) async {
     final r = await ApiClient.dio.get(
       '/notifikasi',
       queryParameters: {
@@ -347,7 +359,47 @@ class NotifikasiService {
       },
       options: _opsi,
     );
-    final d = r.data;
+    return r.data;
+  }
+
+  bool _sedangMenyimpan = false;
+
+  /// Simpan daftar notifikasi di HP agar dapat dilihat saat offline tanpa perlu
+  /// membuka halaman notifikasi. Diulang paling cepat tiap 10 menit.
+  Future<void> simpanUntukOffline() async {
+    if (!_masuk || _sedangMenyimpan) return;
+    if (!await CacheLokal.perluJalan('notifikasi', const Duration(minutes: 10))) return;
+    _sedangMenyimpan = true;
+    try {
+      for (final belum in const [false, true]) {
+        await CacheLokal.simpan(_kunciDaftar(belum), await _serverDaftar(20, 0, belum));
+      }
+      await CacheLokal.tandaiJalan('notifikasi');
+    } on DioException {
+      // offline / gagal: dicoba lagi pada pengecekan berikutnya
+    } finally {
+      _sedangMenyimpan = false;
+    }
+  }
+
+  Future<(List<NotifikasiItem>, int)> ambil({
+    int limit = 20,
+    int offset = 0,
+    bool hanyaBelumDibaca = false,
+  }) async {
+    final halamanPertama = offset == 0 && limit == 20;
+    dynamic d;
+    var dariHp = false;
+    try {
+      d = await _serverDaftar(limit, offset, hanyaBelumDibaca);
+      if (halamanPertama) await CacheLokal.simpan(_kunciDaftar(hanyaBelumDibaca), d);
+    } on DioException catch (e) {
+      // Offline: pakai salinan halaman pertama yang tersimpan di HP.
+      if (e.response != null || !halamanPertama) rethrow;
+      d = await CacheLokal.baca(_kunciDaftar(hanyaBelumDibaca));
+      if (d == null) rethrow;
+      dariHp = true;
+    }
     final list = <NotifikasiItem>[];
     var total = 0;
     if (d is Map) {
@@ -360,8 +412,10 @@ class NotifikasiService {
         }
       }
       total = int.tryParse(d['total']?.toString() ?? '') ?? list.length;
+      // Salinan HP hanya berisi halaman pertama: tidak ada halaman berikutnya.
+      if (dariHp) total = list.length;
       final belum = int.tryParse(d['belum_dibaca']?.toString() ?? '');
-      if (belum != null) belumDibaca.value = belum;
+      if (belum != null && !dariHp) belumDibaca.value = belum;
     }
     return (list, total);
   }
@@ -379,6 +433,13 @@ class NotifikasiService {
         v = d['data'] is Map ? (d['data'] as Map)['belum_dibaca'] : d['belum_dibaca'];
       }
       belumDibaca.value = int.tryParse(v?.toString() ?? '') ?? 0;
+      await CacheLokal.simpan(_kunciJumlah, belumDibaca.value);
+    } on DioException catch (e) {
+      // Offline: tampilkan jumlah belum dibaca terakhir yang tersimpan di HP.
+      if (e.response == null) {
+        final simpan = await CacheLokal.baca(_kunciJumlah);
+        if (simpan is int && _masuk) belumDibaca.value = simpan;
+      }
     } catch (_) {}
   }
 
