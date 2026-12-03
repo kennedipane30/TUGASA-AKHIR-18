@@ -188,10 +188,27 @@ class SkdnService {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
-        return 'Server tidak merespons. Periksa koneksi Anda.';
+        return 'Server tidak merespons dan data ini belum tersimpan di HP. Coba lagi saat koneksi stabil.';
+      case DioExceptionType.connectionError:
+        return 'Anda sedang offline. Data ini belum tersimpan di HP; buka sekali saat online agar tersimpan.';
       default:
         return 'Tidak dapat terhubung ke server';
     }
+  }
+
+  /// Kunci salinan SKDN di HP (sama untuk halaman dan penyimpanan dari beranda).
+  String kunci([DateTime? bulan]) =>
+      bulan == null ? '$prefix/skdn' : '$prefix/skdn?bulan=${formatBulan(bulan)}';
+
+  /// Ambil SKDN langsung dari server (tanpa salinan).
+  Future<dynamic> server([DateTime? bulan]) async {
+    final res = await ApiClient.dio.get(
+      '$prefix/skdn',
+      queryParameters: {if (bulan != null) 'bulan': formatBulan(bulan)},
+      options: Options(receiveTimeout: const Duration(seconds: 60)),
+    );
+    final root = res.data;
+    return (root is Map && root.containsKey('data')) ? root['data'] : root;
   }
 
   static String formatBulan(DateTime b) => '${b.year.toString().padLeft(4, '0')}-${b.month.toString().padLeft(2, '0')}';
@@ -199,17 +216,8 @@ class SkdnService {
   /// Ringkasan penimbangan untuk [bulan] (default bulan berjalan). Salinannya
   /// disimpan di HP per akun, jadi tetap dapat dibuka saat offline.
   Future<SkdnData> hitung([DateTime? bulan]) async {
-    final kunci = bulan == null ? '$prefix/skdn' : '$prefix/skdn?bulan=${formatBulan(bulan)}';
     try {
-      final data = await CacheLokal.ambil(kunci, () async {
-        final res = await ApiClient.dio.get(
-          '$prefix/skdn',
-          queryParameters: {if (bulan != null) 'bulan': formatBulan(bulan)},
-          options: Options(receiveTimeout: const Duration(seconds: 20)),
-        );
-        final root = res.data;
-        return (root is Map && root.containsKey('data')) ? root['data'] : root;
-      });
+      final data = await CacheLokal.ambil(kunci(bulan), () => server(bulan));
       return SkdnData.fromJson(_m(data));
     } on DioException catch (e) {
       throw Exception(_pesanError(e));

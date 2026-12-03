@@ -345,7 +345,9 @@ class RekapService {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
-        return 'Server tidak merespons. Periksa koneksi Anda.';
+        return 'Server tidak merespons dan data ini belum tersimpan di HP. Coba lagi saat koneksi stabil.';
+      case DioExceptionType.connectionError:
+        return 'Anda sedang offline. Data ini belum tersimpan di HP; buka sekali saat online agar tersimpan.';
       default:
         return 'Tidak dapat terhubung ke server';
     }
@@ -364,7 +366,7 @@ class RekapService {
     final res = await ApiClient.dio.get(
       path,
       queryParameters: q,
-      options: Options(receiveTimeout: const Duration(seconds: 20)),
+      options: Options(receiveTimeout: const Duration(seconds: 60)),
     );
     return _data(res.data);
   }
@@ -391,16 +393,18 @@ class RekapService {
     _sedangMenyimpan.add(tugas);
     try {
       final kini = DateTime.now();
+      var semuaBerhasil = true;
       for (var i = 0; i < 3; i++) {
         final path = '$prefix/rekap/tidak-hadir';
         final q = <String, dynamic>{'bulan': bulanApi(DateTime(kini.year, kini.month - i))};
         try {
           await CacheLokal.simpan(_kunci(path, q), await _server(path, q));
         } on DioException catch (e) {
-          if (e.response == null) return; // offline: dicoba lagi lain kali
+          if (e.type == DioExceptionType.connectionError) return; // offline: dicoba lagi lain kali
+          semuaBerhasil = false; // server lambat / galat: lanjut ke bulan berikutnya
         }
       }
-      await CacheLokal.tandaiJalan(tugas);
+      if (semuaBerhasil) await CacheLokal.tandaiJalan(tugas);
     } finally {
       _sedangMenyimpan.remove(tugas);
     }
@@ -418,31 +422,37 @@ class RekapService {
     _sedangMenyimpan.add(tugas);
     try {
       final kini = DateTime.now();
-      final bulan = [for (var i = 0; i < 3; i++) DateTime(kini.year, kini.month - i)];
-      final daftar = <(String, Map<String, dynamic>)>[
-        for (final b in bulan) ...[
+      final skdn = SkdnService(prefix);
+      var semuaBerhasil = true;
+
+      // Bulan ini lebih dulu (semua tab), baru 2 bulan sebelumnya, supaya yang
+      // paling sering dibuka sudah tersimpan walaupun penyimpanan terhenti.
+      for (var i = 0; i < 3; i++) {
+        final b = DateTime(kini.year, kini.month - i);
+        final daftar = <(String, Map<String, dynamic>)>[
           ('$prefix/rekap/gizi', {'bulan': bulanApi(b)}),
           ('$prefix/rekap/tidak-hadir', {'bulan': bulanApi(b)}),
-        ],
-        ('$prefix/rekap/suplemen', {'tahun': kini.year, 'periode': 1}),
-        if (kini.month >= 7) ('$prefix/rekap/suplemen', {'tahun': kini.year, 'periode': 2}),
-      ];
-      for (final (path, q) in daftar) {
+          if (i == 0) ('$prefix/rekap/suplemen', {'tahun': kini.year, 'periode': 1}),
+          if (i == 0 && kini.month >= 7) ('$prefix/rekap/suplemen', {'tahun': kini.year, 'periode': 2}),
+        ];
+        for (final (path, q) in daftar) {
+          try {
+            await CacheLokal.simpan(_kunci(path, q), await _server(path, q));
+          } on DioException catch (e) {
+            if (e.type == DioExceptionType.connectionError) return; // offline: dicoba lagi lain kali
+            semuaBerhasil = false; // server lambat / galat: lanjut ke data berikutnya
+          }
+        }
+        // SKDN: simpan langsung dari server (bukan dari salinan) agar selalu baru.
         try {
-          await CacheLokal.simpan(_kunci(path, q), await _server(path, q));
+          await CacheLokal.simpan(skdn.kunci(b), await skdn.server(b));
         } on DioException catch (e) {
-          if (e.response == null) return; // offline: dicoba lagi lain kali
+          if (e.type == DioExceptionType.connectionError) return;
+          semuaBerhasil = false;
         }
       }
-      final skdn = SkdnService(prefix);
-      for (final b in bulan) {
-        try {
-          await skdn.hitung(b);
-        } on Exception {
-          // gagal: dicoba lagi pada penyimpanan berikutnya
-        }
-      }
-      await CacheLokal.tandaiJalan(tugas);
+      // Bila ada yang gagal, ditandai belum selesai agar dicoba lagi saat beranda dibuka.
+      if (semuaBerhasil) await CacheLokal.tandaiJalan(tugas);
     } finally {
       _sedangMenyimpan.remove(tugas);
     }
