@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/lokal/local_database.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/lencana_koneksi.dart' show KartuSinkronKecil;
 import '../../core/utils/posyandu.dart';
 import '../../core/pages/anak/semua_anak_page.dart';
 import '../../core/pages/rekap/rekap_posyandu_page.dart';
@@ -123,8 +125,16 @@ class _BidanHomeState extends State<BidanHome> {
       kartuUtama: _kartuDeteksiDini(lokasi),
       children: [
         _menuGrid(),
+        KartuSinkronKecil(hitung: _hitungSinkron),
       ],
     );
+  }
+
+  /// Data bidan di HP (riwayat imunisasi awal, pemeriksaan, rujukan).
+  Future<(int, int)> _hitungSinkron() async {
+    final db = LocalDatabase.instance;
+    final r = await db.pantauAntrean().first;
+    return (await db.jumlahPendingPeran('bidan'), r.gagal);
   }
 
   // -------------------------------------------------------------------------

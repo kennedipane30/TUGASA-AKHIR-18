@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/lokal/local_database.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/lencana_koneksi.dart' show KartuSinkronKecil;
 import '../../service/sinkron_service.dart';
 import '../../core/utils/posyandu.dart';
 import '../../core/pages/checkin/qr_checkin_page.dart';
@@ -16,6 +17,7 @@ import '../auth/auth_provider.dart';
 import 'pendataan/pendataan_page.dart';
 import 'keluarga/keluarga_page.dart';
 import 'keluarga/keluarga.dart' show KeluargaAkunApi;
+import 'keluarga/lokal/keluarga_lokal.dart' show AntreanKeluargaKader;
 import 'daftarkan_anak/daftarkan_anak_page.dart';
 import 'riwayat/riwayat_page.dart';
 import 'rekap/anak_tidak_hadir_page.dart';
@@ -191,8 +193,8 @@ class _KaderHomeState extends State<KaderHome> {
       sapaan: _namaSapaan(user),
       kartuUtama: _kartuSesi(),
       children: [
-        _kartuSinkron(),
         _layananUtama(),
+        KartuSinkronKecil(hitung: _hitungSinkron),
       ],
     );
   }
@@ -287,88 +289,17 @@ class _KaderHomeState extends State<KaderHome> {
   }
 
   // -------------------------------------------------------------------------
-  // KARTU SINKRONISASI (hanya informasi, sinkron berjalan otomatis):
-  // jumlah data di HP yang belum terkirim ke server
-  // (kuning: 1 sesi belum terkirim, merah: 2 sesi atau lebih / ada yang ditolak)
+  // KARTU SINKRONISASI KECIL: data kader di HP (pendataan & data keluarga)
   // -------------------------------------------------------------------------
-  Widget _kartuSinkron() {
-    return StreamBuilder<RingkasanAntrean>(
-      stream: LocalDatabase.instance.pantauAntrean(),
-      builder: (context, snap) {
-        final r = snap.data ?? const RingkasanAntrean(pending: 0, gagal: 0);
-        return ValueListenableBuilder<StatusSinkron>(
-          valueListenable: SinkronService.instance.status,
-          builder: (context, st, _) {
-            final LencanaStatusHome lencana;
-            if (st.berjalan) {
-              lencana = LencanaStatusHome.jenis('peringatan', 'Menyinkronkan...');
-            } else if (r.gagal > 0) {
-              lencana = LencanaStatusHome.jenis('bahaya', '${r.gagal} gagal terkirim');
-            } else if (r.pending > 0 && r.sesi >= 2) {
-              lencana = LencanaStatusHome.jenis('bahaya', '${r.sesi} sesi belum terkirim');
-            } else if (r.pending > 0) {
-              lencana = LencanaStatusHome.jenis('peringatan', '${r.pending} belum terkirim');
-            } else {
-              lencana = LencanaStatusHome.jenis('sukses', 'Semua terkirim');
-            }
-            final terakhir = st.terakhirBerhasil;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: KartuHome(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    KepalaKartuHome(
-                      ikon: Icons.sync_rounded,
-                      judul: 'Sinkronisasi Data',
-                      lencana: lencana,
-                    ),
-                    const SizedBox(height: 12),
-                    BarisInfoHome(
-                      Icons.cloud_upload_outlined,
-                      'Belum terkirim',
-                      r.pending == 0
-                          ? 'Tidak ada'
-                          : '${r.pending} data'
-                              '${r.tertua == null ? '' : ' (sejak ${formatTanggal(r.tertua!)})'}',
-                      warnaNilai: r.pending > 0 ? warnaPeringatanTeksHome : null,
-                    ),
-                    if (r.gagal > 0)
-                      BarisInfoHome(
-                        Icons.error_outline,
-                        'Gagal terkirim',
-                        '${r.gagal} data, buka Antrean Pendataan',
-                        warnaNilai: warnaErrorHome,
-                      ),
-                    BarisInfoHome(
-                      Icons.history_rounded,
-                      'Terakhir sinkron',
-                      terakhir == null ? '-' : _jamTanggal(terakhir),
-                    ),
-                    if (st.pesan != null && (r.pending > 0 || r.gagal > 0))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Text(
-                          st.pesan!,
-                          style: const TextStyle(fontSize: 14, height: 1.4, color: warnaTeksVarianHome),
-                        ),
-                      ),
-                    const Text(
-                      'Data dikirim otomatis saat HP terhubung ke internet.',
-                      style: TextStyle(fontSize: 14, height: 1.4, color: warnaTeksVarianHome),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
+  Future<(int, int)> _hitungSinkron() async {
+    final db = LocalDatabase.instance;
+    final r = await db.pantauAntrean().first;
+    final keluarga = await AntreanKeluargaKader.semua();
+    final belum = await db.jumlahPendingPeran('kader') +
+        keluarga.where((o) => o['status'] == 'pending').length;
+    final ditolak = r.gagal + keluarga.where((o) => o['status'] == 'ditolak').length;
+    return (belum, ditolak);
   }
-
-  static String _jamTanggal(DateTime t) =>
-      '${formatTanggal(t)}, ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
   // -------------------------------------------------------------------------
   // GRID LAYANAN (ikon memakai gambar yang sudah ada)

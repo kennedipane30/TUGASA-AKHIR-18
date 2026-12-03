@@ -8,6 +8,8 @@ import 'jadwal/riwayat_jadwal_page.dart' show ambilRiwayatJadwal;
 import 'riwayat/riwayat_page.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/lencana_koneksi.dart' show KartuSinkronKecil;
+import 'akun/lokal/akun_lokal.dart' show AntreanAkun;
 import '../../core/pages/checkin/qr_checkin_page.dart';
 import '../auth/auth_provider.dart';
 import 'akun/kelola_akun_page.dart';
@@ -174,7 +176,17 @@ class _AdminHomeState extends State<AdminHome> {
       kartuUtama: _kartuGrafikHadir(),
       children: [
         _menuGrid(),
+        KartuSinkronKecil(hitung: _hitungSinkron),
       ],
+    );
+  }
+
+  /// Perubahan Kelola Akun di HP yang belum terkirim / ditolak server.
+  Future<(int, int)> _hitungSinkron() async {
+    final a = await AntreanAkun.semua();
+    return (
+      a.where((o) => o['status'] == 'pending').length,
+      a.where((o) => o['status'] == 'ditolak').length,
     );
   }
 

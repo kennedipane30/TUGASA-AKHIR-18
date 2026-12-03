@@ -5,11 +5,13 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/lencana_koneksi.dart' show KartuSinkronKecil;
 import '../../core/utils/posyandu.dart';
 import '../../core/widgets/status_gizi_widget.dart';
 import '../auth/auth_provider.dart';
 import 'bukupanduan/buku_panduan_page.dart';
 import 'datadiri/data_keluarga_page.dart';
+import 'datadiri/lokal/data_diri_lokal.dart' show AntreanDataDiri;
 import 'pendaftaran/kartu_antrean_page.dart';
 import 'pendaftaran/pendaftaran_page.dart';
 import 'riwayat/grafik_page.dart';
@@ -317,7 +319,17 @@ class _OrangTuaHomeState extends State<OrangTuaHome> {
           const SizedBox(height: 8),
         ],
         _layananPosyandu(),
+        KartuSinkronKecil(hitung: _hitungSinkron),
       ],
+    );
+  }
+
+  /// Perubahan data diri / keluarga di HP yang belum terkirim / ditolak server.
+  Future<(int, int)> _hitungSinkron() async {
+    final a = await AntreanDataDiri.semua();
+    return (
+      a.where((o) => o['status'] == 'pending').length,
+      a.where((o) => o['status'] == 'ditolak').length,
     );
   }
 
