@@ -1,9 +1,8 @@
-import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../config/api_client.dart';
 import '../theme/app_colors.dart';
 import 'common_widgets.dart';
+import '../../features/OrangTua/riwayat/lokal/riwayat_lokal.dart';
 
 // ---------------------------------------------------------------------------
 // STATUS GIZI: gizi buruk, wasting, stunting (Permenkes 2/2020)
@@ -370,11 +369,7 @@ class KartuPeringatanGiziState extends State<KartuPeringatanGizi> {
 
   Future<void> muatUlang() async {
     try {
-      final r = await ApiClient.dio.get(
-        '/riwayat',
-        options: Options(receiveTimeout: const Duration(seconds: 15)),
-      );
-      dynamic d = r.data;
+      dynamic d = await RiwayatOrangTuaLokal.riwayat();
       if (d is Map && d.containsKey('data')) d = d['data'];
 
       // pemeriksaan terakhir (yang punya status gizi) per anak

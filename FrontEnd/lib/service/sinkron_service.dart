@@ -8,7 +8,6 @@ import 'package:flutter/foundation.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../core/config/api_client.dart';
-import '../core/lokal/cache_lokal.dart';
 import '../features/Bidan/pendataan/lokal/foto_lokal.dart';
 import '../features/Sekretaris/akun/lokal/akun_lokal.dart';
 import '../core/lokal/kunci_lokal.dart';
@@ -245,7 +244,8 @@ class SinkronService {
         if (v != null) simpanPeran['$_awalanPemilikPeran$p'] = v;
       }
       await _db.hapusSalinanServer();
-      await CacheLokal.hapusSemuaFoto();
+      // Salinan foto bukti tidak dihapus: dipakai lagi saat akun sebelumnya
+      // login kembali (salinan data lihat-offline juga disimpan per akun).
       for (final e in simpanPeran.entries) {
         await _db.simpanInfo(e.key, e.value);
       }

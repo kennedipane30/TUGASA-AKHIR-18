@@ -4,12 +4,12 @@ import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/config/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/standar_who.dart';
 import '../datadiri/data_orang_tua_page.dart' show KeluargaApi, parseTgl;
 import 'grafik_panduan_page.dart';
+import 'lokal/riwayat_lokal.dart';
 
 // Warna tampilan: semuanya diambil dari AppColors agar seragam di semua halaman.
 // Warna garis kurva WHO dan warna status gizi di bawah tidak ikut ke sini,
@@ -317,14 +317,10 @@ class _OrangTuaGrafikPageState extends State<OrangTuaGrafikPage> {
   Future<void> _muat() async {
     try {
       await StandarWho.instance.muat();
-      final data = await KeluargaApi.ambil();
+      final data = await RiwayatOrangTuaLokal.keluarga();
       final model = KeluargaApi.keModel(data);
-      final r = await ApiClient.dio.get(
-        '/riwayat',
-        options: Options(receiveTimeout: const Duration(seconds: 15)),
-      );
 
-      dynamic d = r.data;
+      dynamic d = await RiwayatOrangTuaLokal.riwayat();
       if (d is Map && d.containsKey('data')) d = d['data'];
 
       final perAnak = <String, List<Map<String, dynamic>>>{};

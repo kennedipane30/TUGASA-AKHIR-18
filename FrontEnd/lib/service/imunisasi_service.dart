@@ -941,12 +941,36 @@ class ImunisasiService {
 
   // ---------------------------------------------------------------- sekretaris
 
+  static const _kunciStatistik = '/sekretaris/imunisasi/statistik';
+
+  /// Statistik imunisasi posyandu (sekretaris). Salinannya disimpan di HP per
+  /// akun, jadi tetap dapat dibuka saat offline dan tidak hilang walau HP
+  /// dipakai akun lain.
   Future<StatistikImunisasi> statistik() async {
     try {
-      final res = await ApiClient.dio.get('/sekretaris/imunisasi/statistik');
-      return StatistikImunisasi.fromJson(_m(_data(res.data)));
+      final d = await CacheLokal.ambil(_kunciStatistik, () async {
+        final res = await ApiClient.dio.get(_kunciStatistik);
+        return _data(res.data);
+      });
+      return StatistikImunisasi.fromJson(_m(d));
     } on DioException catch (e) {
       throw Exception(_pesanError(e));
+    }
+  }
+
+  /// Dipanggil dari beranda sekretaris: simpan statistik & jadwal imunisasi di
+  /// HP untuk offline tanpa perlu membuka halaman Imunisasi. Paling cepat tiap
+  /// 10 menit supaya data baru ikut tersimpan.
+  Future<void> simpanUntukOffline() async {
+    const tugas = 'imunisasi_sekretaris';
+    if (!await CacheLokal.perluJalan(tugas, const Duration(minutes: 10))) return;
+    try {
+      final res = await ApiClient.dio.get(_kunciStatistik);
+      await CacheLokal.simpan(_kunciStatistik, _data(res.data));
+      await jadwalMaster();
+      await CacheLokal.tandaiJalan(tugas);
+    } catch (_) {
+      // offline / gagal: dicoba lagi saat beranda dibuka berikutnya
     }
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -12,6 +14,7 @@ import 'pendaftaran/kartu_antrean_page.dart';
 import 'pendaftaran/pendaftaran_page.dart';
 import 'riwayat/grafik_page.dart';
 import 'riwayat/pemeriksaan_page.dart';
+import 'riwayat/lokal/riwayat_lokal.dart';
 import 'rujukan/rujukan_anak_page.dart';
 import 'imunisasi/imunisasi_page.dart';
 
@@ -102,6 +105,9 @@ class _OrangTuaHomeState extends State<OrangTuaHome> {
   void initState() {
     super.initState();
     _muat();
+    // Grafik Perkembangan & Riwayat Pemeriksaan disimpan di HP di latar
+    // belakang agar dapat dibuka saat offline.
+    unawaited(RiwayatOrangTuaLokal.simpanUntukOffline());
   }
 
   Future<void> _muat() async {

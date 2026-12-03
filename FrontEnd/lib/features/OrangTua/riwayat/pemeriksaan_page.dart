@@ -2,13 +2,13 @@ import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/config/api_client.dart';
 import '../../Bidan/imunisasi/imunisasi_lihat_body.dart' show tampilkanBuktiImunisasi;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/widgets/status_gizi_widget.dart';
 import '../../../service/kpsp_service.dart';
 import '../datadiri/data_orang_tua_page.dart' show KeluargaApi, parseTgl;
+import 'lokal/riwayat_lokal.dart';
 
 part 'pemeriksaan_detail_page.dart';
 
@@ -490,11 +490,7 @@ class _OrangTuaPemeriksaanPageState
 
   Future<Map<String, String>> _muatNamaImunisasi() async {
     try {
-      final r = await ApiClient.dio.get(
-        '/imunisasi',
-        options: Options(receiveTimeout: const Duration(seconds: 15)),
-      );
-      dynamic d = r.data;
+      dynamic d = await RiwayatOrangTuaLokal.masterImunisasi();
       if (d is Map && d.containsKey('data')) d = d['data'];
 
       final peta = <String, String>{};
@@ -511,7 +507,7 @@ class _OrangTuaPemeriksaanPageState
 
   Future<Map<String, DateTime>> _muatTanggalLahir() async {
     try {
-      final model = KeluargaApi.keModel(await KeluargaApi.ambil());
+      final model = KeluargaApi.keModel(await RiwayatOrangTuaLokal.keluarga());
       final peta = <String, DateTime>{};
       for (final a in model.anak) {
         final lahir = parseTgl(a.tglLahir);
@@ -527,12 +523,7 @@ class _OrangTuaPemeriksaanPageState
     try {
       final namaImunisasi = await _muatNamaImunisasi();
       final lahirAnak = await _muatTanggalLahir();
-      final r = await ApiClient.dio.get(
-        '/riwayat',
-        options: Options(receiveTimeout: const Duration(seconds: 15)),
-      );
-
-      dynamic d = r.data;
+      dynamic d = await RiwayatOrangTuaLokal.riwayat();
       if (d is Map && d.containsKey('data')) d = d['data'];
 
       final list = <_Pemeriksaan>[];
