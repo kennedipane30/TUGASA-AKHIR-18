@@ -16,6 +16,7 @@ import 'riwayat/grafik_page.dart';
 import 'riwayat/pemeriksaan_page.dart';
 import 'riwayat/lokal/riwayat_lokal.dart';
 import '../../service/rujukan_service.dart' show RujukanService;
+import '../../service/imunisasi_service.dart' show ImunisasiService;
 import 'rujukan/rujukan_anak_page.dart';
 import 'imunisasi/imunisasi_page.dart';
 
@@ -111,6 +112,8 @@ class _OrangTuaHomeState extends State<OrangTuaHome> {
     unawaited(RiwayatOrangTuaLokal.simpanUntukOffline());
     // Surat rujukan anak juga disimpan di HP agar dapat dilihat saat offline.
     unawaited(const RujukanService().simpanOrangTuaUntukOffline());
+    // Imunisasi anak juga disimpan di HP agar dapat dilihat saat offline.
+    unawaited(ImunisasiService().simpanOrangTuaUntukOffline());
   }
 
   Future<void> _muat() async {

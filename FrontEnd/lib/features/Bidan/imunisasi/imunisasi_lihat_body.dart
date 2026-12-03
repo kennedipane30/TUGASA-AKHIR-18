@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../service/imunisasi_service.dart';
+import '../../../service/koneksi_service.dart';
 
 const _hijauTua = Color(0xFF065F46);
 const _teksGelap = Color(0xFF1F2937);
@@ -983,6 +984,18 @@ class _ImunisasiLihatBodyState extends State<ImunisasiLihatBody> {
   }
 
   Future<void> _laporKipi(RiwayatImunisasi r) async {
+    // Saat offline imunisasi hanya dapat dilihat; laporan reaksi harus online
+    // agar langsung sampai ke bidan.
+    final koneksi = KoneksiService.instance;
+    if (koneksi.status.value != StatusKoneksi.online) {
+      await koneksi.cek();
+      if (!mounted) return;
+      if (koneksi.status.value != StatusKoneksi.online) {
+        _snack('Sedang offline. Laporan reaksi hanya dapat dikirim saat online. '
+            'Bila anak kejang, sesak napas, atau tidak sadar, segera bawa ke puskesmas atau IGD terdekat.');
+        return;
+      }
+    }
     final reaksi = await _isian(
       judul: 'Laporkan Reaksi Setelah Imunisasi',
       keterangan: 'Ceritakan reaksi yang dialami anak setelah ${r.namaDosis}, misalnya demam, bengkak, '

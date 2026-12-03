@@ -639,14 +639,61 @@ class ImunisasiService {
 
   // ---------------------------------------------------------------- anak
 
-  /// Orang tua: daftar anak pada keluarganya sendiri.
+  static const _kunciAnakSaya = '/keluarga/saya';
+
+  /// Orang tua: daftar anak pada keluarganya sendiri. Salinannya disimpan di HP
+  /// per akun agar imunisasi tetap dapat dilihat saat offline.
   Future<List<AnakRingkas>> anakSaya() async {
     try {
-      final res = await ApiClient.dio.get('/keluarga/saya');
-      final data = _data(res.data);
+      final data = await CacheLokal.ambil(_kunciAnakSaya, () async {
+        final res = await ApiClient.dio.get(_kunciAnakSaya);
+        return _data(res.data);
+      });
       return _parseAnak(data is Map ? data['anak'] : null);
     } on DioException catch (e) {
       throw Exception(_pesanError(e));
+    }
+  }
+
+  static bool _sedangMenyimpanOrangTua = false;
+
+  /// Dipanggil dari beranda orang tua: simpan daftar anak, kartu imunisasi
+  /// setiap anak, jadwal imunisasi, dan foto bukti di HP agar imunisasi dapat
+  /// dilihat saat offline tanpa perlu dibuka lebih dulu. Diulang paling cepat
+  /// tiap 10 menit supaya data baru ikut tersimpan.
+  Future<void> simpanOrangTuaUntukOffline() async {
+    const tugas = 'imunisasi_orangtua';
+    if (_sedangMenyimpanOrangTua) return;
+    if (!await CacheLokal.perluJalan(tugas, const Duration(minutes: 10))) return;
+    _sedangMenyimpanOrangTua = true;
+    try {
+      final res = await ApiClient.dio.get(_kunciAnakSaya);
+      final data = _data(res.data);
+      await CacheLokal.simpan(_kunciAnakSaya, data);
+      await jadwalMaster();
+      for (final a in _parseAnak(data is Map ? data['anak'] : null)) {
+        if (a.id.isEmpty) continue;
+        try {
+          final k = await ApiClient.dio.get('/imunisasi/anak/${a.id}');
+          final kartu = _m(_data(k.data));
+          await _simpanKartuLokal(a.id, kartu);
+          for (final foto in CacheLokal.cariFoto(kartu)) {
+            if (await CacheLokal.adaFoto(foto)) continue;
+            try {
+              await ambilBukti(foto);
+            } on Exception {
+              // foto gagal: dicoba lagi pada penyimpanan berikutnya
+            }
+          }
+        } on DioException catch (e) {
+          if (e.response == null) return; // offline: dicoba lagi lain kali
+        }
+      }
+      await CacheLokal.tandaiJalan(tugas);
+    } on Exception {
+      // offline / gagal: dicoba lagi saat beranda dibuka berikutnya
+    } finally {
+      _sedangMenyimpanOrangTua = false;
     }
   }
 
