@@ -14,6 +14,7 @@ import 'akun/kelola_akun_page.dart';
 import '../../service/imunisasi_service.dart' show ImunisasiService;
 import '../../service/laporan_bulanan_service.dart' show LaporanBulananService;
 import '../../service/rekap_service.dart' show RekapService;
+import '../../service/admin_service.dart' show AdminService;
 import '../../service/anak_service.dart' show AnakService;
 import '../../core/pages/anak/semua_anak_page.dart';
 import '../../core/pages/rekap/rekap_posyandu_page.dart';
@@ -59,6 +60,8 @@ class _AdminHomeState extends State<AdminHome> {
     unawaited(simpanLogAktivitasUntukOffline());
     // Daftar jadwal & riwayat jadwal juga disimpan untuk offline.
     unawaited(simpanJadwalUntukOffline());
+    // Daftar akun petugas (Kelola Akun) juga disimpan untuk offline.
+    unawaited(AdminService().simpanUntukOffline());
     // Statistik & jadwal imunisasi juga disimpan untuk offline.
     unawaited(ImunisasiService().simpanUntukOffline());
   }

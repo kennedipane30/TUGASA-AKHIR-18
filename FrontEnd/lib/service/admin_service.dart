@@ -130,6 +130,21 @@ class AdminService {
     return _gabungAntrean(dasar, await AntreanAkun.semua());
   }
 
+  /// Dipanggil dari beranda sekretaris: simpan daftar akun petugas di HP agar
+  /// Kelola Akun dapat dibuka saat offline walaupun belum pernah dibuka.
+  /// Perubahan akun yang belum terkirim ikut dikirim. Paling cepat tiap 10 menit.
+  Future<void> simpanUntukOffline() async {
+    if (!await CacheLokal.perluJalan('kelola_akun', const Duration(minutes: 10))) return;
+    try {
+      await AntreanAkun.kirim();
+      final res = await ApiClient.dio.get(_kunciDaftar);
+      await CacheLokal.simpan(_kunciDaftar, (res.data['users'] as List?) ?? []);
+      await CacheLokal.tandaiJalan('kelola_akun');
+    } on DioException {
+      // offline / gagal: dicoba lagi saat beranda dibuka berikutnya
+    }
+  }
+
   List<StaffAkun> _dariJson(List list) => list
       .whereType<Map>()
       .map((e) => StaffAkun.fromJson(Map<String, dynamic>.from(e)))
