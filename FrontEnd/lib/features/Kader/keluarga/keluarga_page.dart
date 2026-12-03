@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/utils/no_hp.dart';
 import 'edit_keluarga_page.dart';
 import 'keluarga.dart';
+import 'lokal/keluarga_lokal.dart';
 import 'tambah_keluarga_page.dart';
 
 /// Menu kader "Data Keluarga":
@@ -38,7 +39,64 @@ class _KeluargaPageState extends State<KeluargaPage> {
     super.dispose();
   }
 
+  /// Akun orang tua baru yang masih di HP (belum tersinkron) / ditolak server.
+  List<Map<String, dynamic>> _akunBaru = [];
+
+  Future<void> _muatAntrean() async {
+    final antrean = (await AntreanKeluargaKader.semua())
+        .where((o) => o['keluarga_id'] == 'baru')
+        .toList();
+    if (!mounted) return;
+    setState(() => _akunBaru = antrean);
+  }
+
+  Future<void> _buang(String kunci) async {
+    await AntreanKeluargaKader.buang(kunci);
+    await _muatAntrean();
+  }
+
+  /// Keterangan akun baru yang belum berlaku (menunggu sinkron / ditolak).
+  Widget _kartuAkunBaru() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: KartuBagian(
+        judul: 'Akun Belum Tersinkron',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final o in _akunBaru)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(o['status'] == 'ditolak' ? Icons.error_outline : Icons.cloud_upload_outlined,
+                        size: 20, color: o['status'] == 'ditolak' ? kkMerah : kkTeksAbu),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        o['status'] == 'ditolak'
+                            ? '${o['label']} ditolak: ${o['pesan'] ?? '-'}'
+                            : '${o['label']} tersimpan di HP, belum dapat dipakai login.',
+                        style: const TextStyle(fontSize: 15, height: 1.4),
+                      ),
+                    ),
+                    if (o['status'] == 'ditolak')
+                      TextButton(
+                        onPressed: () => _buang(o['kunci'].toString()),
+                        child: kkTautan('Buang'),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _muat() async {
+    unawaited(_muatAntrean());
     final no = ++_permintaan;
     setState(() {
       _memuat = true;
@@ -203,6 +261,7 @@ class _KeluargaPageState extends State<KeluargaPage> {
       body: Column(
         children: [
           _kotakCari(),
+          if (_akunBaru.isNotEmpty) _kartuAkunBaru(),
           if (_memuat && _data.isNotEmpty)
             const LinearProgressIndicator(minHeight: 2, color: kkHijau),
           Expanded(

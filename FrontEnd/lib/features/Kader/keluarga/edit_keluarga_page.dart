@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/no_hp.dart';
 import 'form_anak.dart';
 import 'keluarga.dart';
+import 'lokal/keluarga_lokal.dart';
 
 /// Edit data keluarga oleh kader.
 ///  - Data akun (nama, NIK, No. HP) hanya ditampilkan (tidak diubah di sini).
@@ -29,6 +32,62 @@ class _EditKeluargaPageState extends State<EditKeluargaPage> {
   String _nama = '', _nik = '', _hp = '';
   List<IsianAnak> _anak = [];
 
+  /// Perubahan keluarga ini yang masih di HP (belum tersinkron) / ditolak server.
+  int _pending = 0;
+  List<Map<String, dynamic>> _ditolak = [];
+
+  static const _diHp = 'tersimpan di HP. Berlaku setelah tersinkron saat online.';
+
+  Future<void> _muatAntrean() async {
+    final antrean = (await AntreanKeluargaKader.semua())
+        .where((o) => o['keluarga_id'] == widget.keluargaId)
+        .toList();
+    if (!mounted) return;
+    setState(() {
+      _pending = antrean.where((o) => o['status'] == 'pending').length;
+      _ditolak = antrean.where((o) => o['status'] == 'ditolak').toList();
+    });
+  }
+
+  Future<void> _buang(String kunci) async {
+    await AntreanKeluargaKader.buang(kunci);
+    await _muatAntrean();
+  }
+
+  /// Keterangan perubahan yang belum berlaku (menunggu sinkron / ditolak).
+  Widget _kartuAntrean() {
+    return KartuBagian(
+      judul: 'Perubahan Belum Berlaku',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_pending > 0)
+            Text('$_pending perubahan $_diHp',
+                style: const TextStyle(fontSize: 15, height: 1.4)),
+          for (final o in _ditolak)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.error_outline, size: 20, color: kkMerah),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('${o['label'] ?? 'Perubahan'} ditolak: ${o['pesan'] ?? '-'}',
+                        style: const TextStyle(fontSize: 15, height: 1.4)),
+                  ),
+                  TextButton(
+                    onPressed: () => _buang(o['kunci'].toString()),
+                    child: kkTautan('Buang'),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -48,6 +107,7 @@ class _EditKeluargaPageState extends State<EditKeluargaPage> {
         _galat = null;
       });
     }
+    unawaited(_muatAntrean());
     try {
       final d = await KeluargaAkunApi.detail(widget.keluargaId);
       if (!mounted) return;
@@ -80,9 +140,10 @@ class _EditKeluargaPageState extends State<EditKeluargaPage> {
     if (!_key.currentState!.validate()) return;
     setState(() => _menyimpan = true);
     try {
-      await KeluargaAkunApi.ubahProfil(widget.keluargaId, _keluarga.toJson());
+      final terkirim = await KeluargaAkunApi.ubahProfil(widget.keluargaId, _keluarga.toJson());
       if (!mounted) return;
-      kkSnack(context, 'Data keluarga berhasil disimpan');
+      kkSnack(context, terkirim ? 'Data keluarga berhasil disimpan' : 'Data keluarga $_diHp');
+      await _muatAntrean();
     } catch (e) {
       if (mounted) kkSnack(context, kkPesanError(e));
     } finally {
@@ -94,9 +155,9 @@ class _EditKeluargaPageState extends State<EditKeluargaPage> {
     final a = await bukaFormAnak(context);
     if (a == null || !mounted) return;
     try {
-      await KeluargaAkunApi.tambahAnak(widget.keluargaId, a);
+      final terkirim = await KeluargaAkunApi.tambahAnak(widget.keluargaId, a);
       if (!mounted) return;
-      kkSnack(context, 'Data anak berhasil ditambahkan');
+      kkSnack(context, terkirim ? 'Data anak berhasil ditambahkan' : 'Data anak baru $_diHp');
       await _muat(diam: true);
     } catch (e) {
       if (mounted) kkSnack(context, kkPesanError(e));
@@ -107,9 +168,9 @@ class _EditKeluargaPageState extends State<EditKeluargaPage> {
     final a = await bukaFormAnak(context, awal: awal);
     if (a == null || !mounted) return;
     try {
-      await KeluargaAkunApi.ubahAnak(widget.keluargaId, a);
+      final terkirim = await KeluargaAkunApi.ubahAnak(widget.keluargaId, a);
       if (!mounted) return;
-      kkSnack(context, 'Data anak berhasil diubah');
+      kkSnack(context, terkirim ? 'Data anak berhasil diubah' : 'Perubahan data anak $_diHp');
       await _muat(diam: true);
     } catch (e) {
       if (mounted) kkSnack(context, kkPesanError(e));
@@ -139,6 +200,7 @@ class _EditKeluargaPageState extends State<EditKeluargaPage> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       child: Column(
         children: [
+          if (_pending > 0 || _ditolak.isNotEmpty) _kartuAntrean(),
           KartuBagian(
             judul: 'Data Akun',
             sub: 'Data akun tidak dapat diubah dari menu ini.',

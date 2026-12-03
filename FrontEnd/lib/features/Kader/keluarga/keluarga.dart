@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/config/api_client.dart';
+import '../../../core/lokal/cache_lokal.dart';
+import 'lokal/keluarga_lokal.dart';
 import '../../../core/utils/no_hp.dart';
 import '../../../core/theme/app_colors.dart';
 
@@ -163,6 +165,7 @@ final Options _opsi = Options(receiveTimeout: const Duration(seconds: 15));
 // HELPER
 // ---------------------------------------------------------------------------
 String kkPesanError(Object e) {
+  if (e is PerubahanKeluargaDitolak) return e.pesan;
   if (e is DioException) {
     final d = e.response?.data;
     if (d is Map && d['error'] != null) return d['error'].toString();
@@ -332,36 +335,97 @@ class KeluargaAkunApi {
     return Map<String, dynamic>.from(r.data['data'] as Map);
   }
 
+  static const _kunciDaftar = '/kader/keluarga';
+
+  static Future<List> _daftarServer(String kata) async {
+    final r = await ApiClient.dio.get('/kader/keluarga',
+        queryParameters: {'cari': kata}, options: _opsi);
+    return (r.data['data'] as List?) ?? [];
+  }
+
+  static List<RingkasKeluarga> _keModel(List list) => list
+      .whereType<Map>()
+      .map((e) => RingkasKeluarga.fromJson(Map<String, dynamic>.from(e)))
+      .toList();
+
+  /// Daftar keluarga: dari server (daftar lengkap disalin ke HP per akun);
+  /// saat offline, daftar lengkap di HP dipakai dan disaring di HP.
   static Future<List<RingkasKeluarga>> cari(String kata) async {
-    final r = await ApiClient.dio
-        .get('/kader/keluarga', queryParameters: {'cari': kata}, options: _opsi);
-    final list = (r.data['data'] as List?) ?? [];
-    return list
-        .map((e) => RingkasKeluarga.fromJson(Map<String, dynamic>.from(e as Map)))
-        .toList();
+    if (kata.isEmpty) {
+      return _keModel(await CacheLokal.ambil(_kunciDaftar, () => _daftarServer('')) as List);
+    }
+    try {
+      return _keModel(await _daftarServer(kata));
+    } on DioException catch (e) {
+      if (e.response != null) rethrow;
+      final simpan = await CacheLokal.baca(_kunciDaftar);
+      if (simpan is! List) rethrow;
+      final k = kata.toLowerCase();
+      return _keModel(simpan)
+          .where((x) =>
+              x.namaIbu.toLowerCase().contains(k) || x.nik.contains(k) || x.noHp.contains(k))
+          .toList();
+    }
   }
 
-  static Future<Map<String, dynamic>> tambah(Map<String, dynamic> body) async {
-    final r = await ApiClient.dio.post('/kader/keluarga', data: body, options: _opsi);
-    return Map<String, dynamic>.from(r.data['data'] as Map);
-  }
+  /// Tambah akun orang tua & keluarga baru: disimpan di HP dulu lalu dikirim
+  /// (langsung bila online, otomatis saat online kembali). Akun baru dapat
+  /// dipakai login setelah tersinkron. Mengembalikan true bila sudah tersimpan
+  /// di server, false bila masih menunggu sinkron.
+  static Future<bool> tambah(Map<String, dynamic> body) =>
+      AntreanKeluargaKader.jalankan('POST', '/kader/keluarga',
+          data: body, label: 'Akun ${(body['nama'] ?? '').toString().trim()}', keluargaId: 'baru');
 
-  static Future<Map<String, dynamic>> detail(String id) async {
+  static Future<Map<String, dynamic>> _detailServer(String id) async {
     final r = await ApiClient.dio.get('/kader/keluarga/$id', options: _opsi);
     return Map<String, dynamic>.from(r.data['data'] as Map);
   }
 
-  static Future<void> ubahProfil(String id, Map<String, dynamic> body) async {
-    await ApiClient.dio.put('/kader/keluarga/$id', data: body, options: _opsi);
+  /// Detail keluarga: dari server (salinannya disimpan di HP per akun), atau
+  /// salinan terakhir di HP saat offline. Perubahan yang belum tersinkron tidak
+  /// ikut ditampilkan (belum berlaku).
+  static Future<Map<String, dynamic>> detail(String id) async {
+    final d = await CacheLokal.ambil('/kader/keluarga/$id', () => _detailServer(id));
+    return Map<String, dynamic>.from(d as Map);
   }
 
-  static Future<void> tambahAnak(String id, IsianAnak a) async {
-    await ApiClient.dio.post('/kader/keluarga/$id/anak', data: a.toJson(), options: _opsi);
-  }
+  // Ubah data keluarga / tambah anak / ubah anak: disimpan di HP dulu lalu
+  // dikirim (langsung bila online, otomatis saat online kembali). Mengembalikan
+  // true bila sudah tersimpan di server, false bila masih menunggu sinkron.
 
-  static Future<void> ubahAnak(String id, IsianAnak a) async {
-    await ApiClient.dio
-        .put('/kader/keluarga/$id/anak/${a.id}', data: a.toJson(), options: _opsi);
+  static Future<bool> ubahProfil(String id, Map<String, dynamic> body) =>
+      AntreanKeluargaKader.jalankan('PUT', '/kader/keluarga/$id',
+          data: body, label: 'Ubah data keluarga', keluargaId: id);
+
+  static Future<bool> tambahAnak(String id, IsianAnak a) =>
+      AntreanKeluargaKader.jalankan('POST', '/kader/keluarga/$id/anak',
+          data: a.toJson(), label: 'Tambah anak ${a.nama.trim()}', keluargaId: id);
+
+  static Future<bool> ubahAnak(String id, IsianAnak a) =>
+      AntreanKeluargaKader.jalankan('PUT', '/kader/keluarga/$id/anak/${a.id}',
+          data: a.toJson(), label: 'Ubah data ${a.nama.trim()}', keluargaId: id);
+
+  /// Dipanggil dari beranda kader: simpan daftar keluarga dan detail setiap
+  /// keluarga (yang punya akun) di HP agar dapat dilihat saat offline walaupun
+  /// belum pernah dibuka. Diulang paling cepat tiap 10 menit.
+  static Future<void> simpanUntukOffline() async {
+    const tugas = 'keluarga_kader';
+    if (!await CacheLokal.perluJalan(tugas, const Duration(minutes: 10))) return;
+    try {
+      final daftar = await _daftarServer('');
+      await CacheLokal.simpan(_kunciDaftar, daftar);
+      for (final k in _keModel(daftar)) {
+        if (!k.punyaAkun) continue;
+        try {
+          await CacheLokal.simpan('/kader/keluarga/${k.keluargaId}', await _detailServer(k.keluargaId));
+        } on DioException catch (e) {
+          if (e.response == null) return; // offline: dicoba lagi lain kali
+        }
+      }
+      await CacheLokal.tandaiJalan(tugas);
+    } on DioException {
+      // offline / gagal: dicoba lagi saat beranda dibuka berikutnya
+    }
   }
 }
 

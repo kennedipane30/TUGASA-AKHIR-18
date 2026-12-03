@@ -11,6 +11,7 @@ import '../core/config/api_client.dart';
 import '../features/Bidan/pendataan/lokal/foto_lokal.dart';
 import '../features/Sekretaris/akun/lokal/akun_lokal.dart';
 import '../features/OrangTua/datadiri/lokal/data_diri_lokal.dart';
+import '../features/Kader/keluarga/lokal/keluarga_lokal.dart';
 import '../core/lokal/kunci_lokal.dart';
 import '../core/lokal/local_database.dart';
 import '../core/token_storage.dart';
@@ -277,6 +278,12 @@ class SinkronService {
     // 4a. Bidan: foto bukti yang diambil saat offline diunggah lebih dulu, lalu
     //     nama foto di isian diganti nama file dari server.
     if (akun.role == 'bidan' && !await _unggahFotoTertunda(header)) {
+      return HasilSinkron.gagalJaringan;
+    }
+
+    // 4b. Kader: kirim perubahan data keluarga (ubah keluarga, tambah / ubah
+    //     anak) yang tersimpan di HP.
+    if (akun.role == 'kader' && !await AntreanKeluargaKader.kirim()) {
       return HasilSinkron.gagalJaringan;
     }
 

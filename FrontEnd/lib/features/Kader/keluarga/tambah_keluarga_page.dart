@@ -211,7 +211,7 @@ class _TambahKeluargaPageState extends State<TambahKeluargaPage> {
     }
     setState(() => _menyimpan = true);
     try {
-      await KeluargaAkunApi.tambah({
+      final terkirim = await KeluargaAkunApi.tambah({
         'nama': _nama.text.trim(),
         'nik': _nik.text.trim(),
         'no_hp': noHpKeServer(_hp.text),
@@ -220,7 +220,7 @@ class _TambahKeluargaPageState extends State<TambahKeluargaPage> {
         'anak': _anak.map((a) => a.toJson()).toList(),
       });
       if (!mounted) return;
-      await _dialogBerhasil();
+      await _dialogBerhasil(terkirim: terkirim);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
@@ -239,14 +239,16 @@ class _TambahKeluargaPageState extends State<TambahKeluargaPage> {
     }
   }
 
-  Future<void> _dialogBerhasil() {
+  /// [terkirim] false: akun baru tersimpan di HP dan dibuat di server saat
+  /// online; baru dapat dipakai login setelah tersinkron.
+  Future<void> _dialogBerhasil({bool terkirim = true}) {
     return showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (c) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Akun berhasil dibuat',
-            style: TextStyle(fontWeight: FontWeight.w700, color: kkTeksGelap)),
+        title: Text(terkirim ? 'Akun berhasil dibuat' : 'Akun tersimpan di HP',
+            style: const TextStyle(fontWeight: FontWeight.w700, color: kkTeksGelap)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,6 +258,15 @@ class _TambahKeluargaPageState extends State<TambahKeluargaPage> {
             kkInfo('No. HP', formatNoHp(noHpKeServer(_hp.text)), lebar: 100),
             kkInfo('Jumlah anak', '${_anak.length}', lebar: 100),
             const SizedBox(height: 8),
+            if (!terkirim)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'Akun belum tersinkron dan belum dapat dipakai login. Akun dibuat di '
+                  'server otomatis saat HP online.',
+                  style: TextStyle(fontSize: 14.5, color: kkMerah, height: 1.4),
+                ),
+              ),
             const Text(
               'Orang tua masuk memakai No. HP dan PIN yang mereka sebutkan. '
               'PIN tidak ditampilkan di sistem.',
