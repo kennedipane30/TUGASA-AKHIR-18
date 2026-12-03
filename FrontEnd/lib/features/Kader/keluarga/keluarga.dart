@@ -840,10 +840,21 @@ class _FormDataKeluargaState extends State<FormDataKeluarga> {
               if (!i.tanpaAyah) ...[
                 const SizedBox(height: 8),
                 kkLabel('Nama suami / ayah', opsional: true),
-                TextFormField(
+                                TextFormField(
                   controller: i.namaAyah,
                   textCapitalization: TextCapitalization.words,
+                  // Nama hanya huruf (boleh spasi, titik, koma, apostrof, tanda hubung)
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r"[a-zA-Z\s.,'\-]")),
+                  ],
                   decoration: kkDekor('Nama lengkap', ikon: Icons.person_outline),
+                  validator: (v) {
+                    final t = (v ?? '').trim();
+                    if (t.isNotEmpty && !RegExp(r"^[a-zA-Z\s.,'\-]+$").hasMatch(t)) {
+                      return 'Nama hanya boleh berisi huruf';
+                    }
+                    return null;
+                  },
                 ),
                 kkJarak(),
                 kkLabel('NIK', opsional: true),

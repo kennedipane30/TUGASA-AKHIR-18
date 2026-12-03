@@ -151,12 +151,22 @@ class _FormIsianAnakState extends State<_FormIsianAnak> {
                 Container(height: 3, color: kkAksen),
                 const SizedBox(height: 16),
                 kkLabel('Nama anak', wajib: true),
-                TextFormField(
+                                TextFormField(
                   controller: _nama,
                   textCapitalization: TextCapitalization.words,
+                  // Nama hanya huruf (boleh spasi, titik, koma, apostrof, tanda hubung)
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r"[a-zA-Z\s.,'\-]")),
+                  ],
                   decoration: kkDekor('Nama lengkap anak', ikon: Icons.person_outline),
-                  validator: (v) =>
-                      (v ?? '').trim().isEmpty ? 'Nama anak wajib diisi' : null,
+                  validator: (v) {
+                    final t = (v ?? '').trim();
+                    if (t.isEmpty) return 'Nama anak wajib diisi';
+                    if (!RegExp(r"^[a-zA-Z\s.,'\-]+$").hasMatch(t)) {
+                      return 'Nama hanya boleh berisi huruf';
+                    }
+                    return null;
+                  },
                 ),
                 kkJarak(),
                 kkLabel('NIK anak', opsional: true),

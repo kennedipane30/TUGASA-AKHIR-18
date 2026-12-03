@@ -240,10 +240,20 @@ class _EditAkunPageState extends State<EditAkunPage> {
                           TextFormField(
                             controller: _nama,
                             textCapitalization: TextCapitalization.words,
-                            decoration: _dekor('Contoh: Siti Rahmawati, A.Md.Keb',
+                            // Nama hanya huruf (boleh spasi, titik, koma, apostrof, tanda hubung)
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(RegExp(r"[a-zA-Z\s.,'\-]")),
+                            ],
+                            decoration: _dekor('Contoh: Kennedi Pane Amd.Kom',
                                 Icons.person_outline, _hijauGaris),
-                            validator: (v) =>
-                                (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null,
+                            validator: (v) {
+                              final t = (v ?? '').trim();
+                              if (t.isEmpty) return 'Nama wajib diisi';
+                              if (!RegExp(r"^[a-zA-Z\s.,'\-]+$").hasMatch(t)) {
+                                return 'Nama hanya boleh berisi huruf';
+                              }
+                              return null;
+                            },
                           ),
                           _label('NO. HP / WHATSAPP', 'Untuk masuk aplikasi', _hijauGelap,
                               AppColors.hijauMuda,

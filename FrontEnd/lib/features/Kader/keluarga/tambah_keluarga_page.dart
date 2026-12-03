@@ -345,8 +345,19 @@ class _TambahKeluargaPageState extends State<TambahKeluargaPage> {
             TextFormField(
               controller: _nama,
               textCapitalization: TextCapitalization.words,
+              // Nama hanya huruf (boleh spasi, titik, koma, apostrof, tanda hubung)
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r"[a-zA-Z\s.,'\-]")),
+              ],
               decoration: kkDekor('Sesuai KTP', ikon: Icons.person_outline),
-              validator: (v) => (v ?? '').trim().isEmpty ? 'Nama wajib diisi' : null,
+              validator: (v) {
+                final t = (v ?? '').trim();
+                if (t.isEmpty) return 'Nama wajib diisi';
+                if (!RegExp(r"^[a-zA-Z\s.,'\-]+$").hasMatch(t)) {
+                  return 'Nama hanya boleh berisi huruf';
+                }
+                return null;
+              },
             ),
             kkJarak(),
             kkLabel('NIK', wajib: true),
